@@ -136,8 +136,14 @@ def _write_backup(data_dir: str, original: bytes, now: datetime) -> str:
         n += 1
     try:
         mkdirp(d, 0o700)
-    except OSError as e:  # node's mkdir reports the leaf: EEXIST when it is a file, ENOTDIR when an ancestor is
-        raise OSError(f"EEXIST: file already exists, mkdir '{d}'" if e.filename == d else f"ENOTDIR: not a directory, mkdir '{d}'") from None
+    except OSError as e:  # node's mkdir names the leaf; a real errno (EACCES, ENOSPC...) is kept, the EEXIST cases are told apart as node does
+        if e.errno == errno.EEXIST:
+            if e.filename != d:
+                raise OSError(f"ENOTDIR: not a directory, mkdir '{d}'") from None  # an ancestor is a file
+            if os.path.islink(d):
+                raise OSError(f"ENOENT: no such file or directory, mkdir '{d}'") from None  # dangling symlink (a live one is a directory)
+        e.filename = d
+        raise OSError(node_fs_message(e, "mkdir")) from None
     atomic_write_file(path, original, 0o600)
     return path
 

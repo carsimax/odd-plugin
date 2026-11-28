@@ -1,7 +1,7 @@
 """Pure logic of /odd-setup (port of v9 lib/setup.ts): compute a change to `permissions.defaultMode` in a settings.json text and a
 human-readable diff. No filesystem access here. Write scope is exactly one key: permissions.defaultMode. Every other key is preserved.
 
-shortcut: the `(...)` of a "settings file is not valid JSON" error is Python's parser message, not V8's; v9 cannot be matched byte for byte."""
+shortcut: the bracketed parser detail in "settings file is not valid JSON (...)" is Python's message, not V8's (V8 wording varies by Node version); the rest of the line matches v9, upgrade never."""
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
