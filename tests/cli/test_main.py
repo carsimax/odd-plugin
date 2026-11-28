@@ -12,6 +12,7 @@ from cli.clikit import ROOT, base_env
 from lib.conftest import SRC
 
 COMMANDS = ["background-subagents", "codegraph-trust", "codegraph-warm", "coordinator", "doctor", "profiles", "scratch", "setup", "skill-registry", "status", "review-mode", "stats", "retro", "tasks"]
+COMMANDS_ORDER = ["background-subagents", "codegraph-trust", "codegraph-warm", "coordinator", "doctor", "profiles", "retro", "review-mode", "scratch", "setup", "skill-registry", "stats", "status", "tasks", "hook", "mcp"]
 MODULES = {c: "odd_claude.cli." + c.replace("-", "_") for c in COMMANDS}
 
 
@@ -91,3 +92,36 @@ def test_console_script_lists_every_subcommand(tmp_path):
     r = subprocess.run([str(script), "--help"], capture_output=True, text=True, timeout=60, env=base_env(tmp_path))
     assert r.returncode == 0
     assert all(name in r.stdout for name in [*COMMANDS, "hook", "mcp"])
+
+
+INSTALLER_VERBS = ["install", "update", "uninstall", "rollback", "models", "backups", "reapply"]
+
+
+@pytest.mark.parametrize("verb", INSTALLER_VERBS)
+def test_installer_verbs_forward_the_verb_and_the_remaining_argv_to_the_installer(verb, monkeypatch):
+    seen = []
+    monkeypatch.setattr("odd_claude.installer.bin.main", lambda argv=None: seen.append(argv) or 7)
+    monkeypatch.setattr(sys, "argv", ["odd-claude", verb, "--json", "--dry-run"])
+    assert entry.main() == 7
+    assert seen == [[verb, "--json", "--dry-run"]]
+
+
+def test_an_installer_verb_runs_the_installer_end_to_end_in_a_sandbox(tmp_path):
+    r = py(["uninstall", "--dry-run", "--json"], tmp_path, env={"ODD_CLAUDE_HOME": str(tmp_path / "odd"), "CLAUDE_CONFIG_DIR": str(tmp_path / "claude")})
+    assert r.returncode == 0 and r.stderr == ""
+    doc = json.loads(r.stdout)
+    assert (doc["ok"], doc["command"], doc["dryRun"]) == (True, "uninstall", True)
+    assert not (tmp_path / "odd").exists() and not (tmp_path / "claude").exists()
+
+
+def test_an_installer_usage_error_exits_2_like_python_m_odd_claude_installer(tmp_path):
+    a = py(["install", "--bogus"], tmp_path)
+    b = py(["install", "--bogus"], tmp_path, module="odd_claude.installer")
+    assert (a.returncode, a.stdout, a.stderr) == (b.returncode, b.stdout, b.stderr) and a.returncode == 2 and a.stderr.startswith("odd-claude: unknown flag --bogus\n\nUsage: odd-claude")
+
+
+def test_the_usage_and_the_existing_status_command_are_unchanged_by_the_installer_verbs(tmp_path):
+    usage = py([], tmp_path).stdout
+    assert usage == "usage: odd-claude <command> [args...]\ncommands: " + ", ".join(COMMANDS_ORDER) + "\nhook <Event> runs a hook; mcp review serves the review MCP server (stdio).\n"
+    assert not any(verb in usage.split("commands: ")[1].split("\n")[0].split(", ") for verb in INSTALLER_VERBS)
+    assert py(["status"], tmp_path).stdout == py([], tmp_path, module="odd_claude.cli.status").stdout
