@@ -497,3 +497,18 @@ def test_update_and_rollback_keep_unrelated_settings_json_entries_byte_equal_s4(
     assert rollback(h.paths, selection).ok is True
     assert read(settings) == with_odd
     assert {k: json.loads(read(settings))[k] for k in ("model", "permissions", "env", "mcpServers", "zzz", "aaa")} == {k: USER_SETTINGS[k] for k in ("model", "permissions", "env", "mcpServers", "zzz", "aaa")}
+
+
+def test_check_latest_writes_checked_at_as_an_integer_like_v9(tmp_path):
+    state = os.path.join(tmp(tmp_path), "settings-state.json")
+    check_latest(fake_runner(lambda c: ok(VIEW))[0], {}, state_path=state)
+    assert type(read_odd_state(state)["update"]["checkedAt"]) is int
+
+
+def test_rollback_with_a_symlinked_active_version_dir_reports_no_previous_version(tmp_path):
+    h = installed(tmp_path, "1.0.0")
+    real = os.path.join(h.paths.versions_dir, "1.0.0")
+    os.rename(real, os.path.join(h.paths.odd_home, "elsewhere"))
+    os.symlink(os.path.join(h.paths.odd_home, "elsewhere"), real)
+    r = rollback(h.paths, selection)
+    assert (r.ok, r.error) == (False, "no previous version is installed")

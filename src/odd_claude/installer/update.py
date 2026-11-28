@@ -39,8 +39,8 @@ def _run(runner: McpRunner, cmd: str, args: list[str], env: Mapping[str, str | N
         return RunResult(None, "", error_message(err))
 
 
-def _now_ms() -> float:
-    return time.time() * 1000
+def _now_ms() -> int:
+    return int(time.time() * 1000)
 
 
 def check_latest(runner: McpRunner, env: Mapping[str, str | None], state_path: str | None = None, force: bool = False, now: Callable[[], float] | None = None) -> dict[str, Any]:
@@ -266,7 +266,7 @@ def rollback(paths: InstallPaths, selection: ModelSelection, to: str | None = No
     frm = active_version(paths)
     versions = list_versions(paths)
     if to is None:
-        i = -1 if frm is None else versions.index(frm)
+        i = versions.index(frm) if frm in versions else -1
         if i <= 0:
             return RollbackResult(False, frm, error="no previous version is installed")
         to = versions[i - 1]
