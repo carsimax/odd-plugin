@@ -29,12 +29,19 @@ esac
 
 UV = """#!/bin/sh
 echo "uv $*" >> "$FAKE_LOG"
+for a; do p="$a"; done
 if [ "$1" = "venv" ]; then
-  mkdir -p "$2/bin"
-  printf '#!/bin/sh\\necho "odd-claude $*" >> "$FAKE_LOG"\\n' > "$2/bin/odd-claude"
-  chmod 755 "$2/bin/odd-claude"
+  mkdir -p "$p/bin"
+  printf '#!/bin/sh\\necho "odd-claude $*" >> "$FAKE_LOG"\\n' > "$p/bin/odd-claude"
+  chmod 755 "$p/bin/odd-claude"
 fi
+if [ "$1 $2" = "pip install" ] && [ -n "${FAKE_UV_FAIL_PIP:-}" ]; then exit 3; fi
 """
+
+STRICT_UV = UV.replace(
+    'if [ "$1" = "venv" ]; then',
+    'if [ "$1" = "venv" ]; then\n  case " $* " in *" --clear "*) ;; *) [ -e "$p" ] && { echo "A virtual environment already exists" >&2; exit 2; } ;; esac',
+)
 
 
 def _exe(path: Path, body: str) -> None:
@@ -55,7 +62,7 @@ def sandbox(tmp_path):
     (src / "skills").mkdir(parents=True)
     (src / "skills" / "a.txt").write_text("skill")
     with tarfile.open(release / PAYLOAD, "w:gz") as tf:
-        tf.add(src / "skills", arcname="skills")
+        tf.add(src / "skills", arcname=f"odd-claude-{VERSION}/skills")
     _write_sums(release)
     home = tmp_path / "home"
     home.mkdir()
@@ -106,7 +113,7 @@ def test_installs_release(sandbox):
         l.startswith(f"gh release download v{VERSION} --repo carsimax/odd-plugin") and WHEEL in l and PAYLOAD in l and "checksums.txt" in l
         for l in log
     )
-    assert f"uv venv {v}/venv" in log
+    assert f"uv venv --clear {v}/venv" in log
     assert any(l.startswith("uv pip install") and l.endswith(WHEEL) and f"{v}/venv/bin/python" in l for l in log)
     assert log[-1] == "odd-claude install --yes"
     assert not (home / ".claude").exists()
@@ -158,4 +165,48 @@ def test_unauthenticated_gh(sandbox):
     r = _run(env)
     assert r.returncode == 1
     assert "gh is not authenticated. Run: gh auth login" in r.stderr
+    assert not (home / ".odd-claude").exists()
+
+
+def test_rerun_same_version_succeeds(sandbox):
+    _, env, bindir, _, home = sandbox
+    _exe(bindir / "uv", STRICT_UV)
+    assert _run(env, "--no-run").returncode == 0
+    r = _run(env, "--no-run")
+    assert r.returncode == 0, r.stderr
+    assert (home / ".odd-claude" / "versions" / VERSION / "venv" / "bin" / "odd-claude").is_file()
+
+
+def test_retry_after_failure_succeeds(sandbox):
+    _, env, bindir, _, home = sandbox
+    _exe(bindir / "uv", STRICT_UV)
+    r = _run({**env, "FAKE_UV_FAIL_PIP": "1"}, "--no-run")
+    assert r.returncode == 1
+    root = home / ".odd-claude"
+    assert not (root / "versions" / VERSION).exists()
+    assert not (root / "current").exists()
+    r = _run(env, "--no-run")
+    assert r.returncode == 0, r.stderr
+    assert (root / "current").is_symlink()
+
+
+def test_payload_with_versioned_top_dir_lands_flat(sandbox):
+    _, env, *_, home = sandbox
+    assert _run(env, "--no-run").returncode == 0
+    v = home / ".odd-claude" / "versions" / VERSION
+    assert (v / "skills" / "a.txt").read_text() == "skill"
+    assert not (v / f"odd-claude-{VERSION}").exists()
+
+
+@pytest.mark.parametrize("names", [["skills/a.txt"], ["one/a.txt", "two/b.txt"]])
+def test_payload_without_single_top_dir_aborts(sandbox, names):
+    _, env, _, release, home = sandbox
+    with tarfile.open(release / PAYLOAD, "w:gz") as tf:
+        for n in names:
+            (release / "f").write_text("x")
+            tf.add(release / "f", arcname=n)
+    _write_sums(release)
+    r = _run(env)
+    assert r.returncode == 1
+    assert "exactly one top-level directory, odd-claude-" in r.stderr
     assert not (home / ".odd-claude").exists()
