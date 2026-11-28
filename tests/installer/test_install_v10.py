@@ -2,9 +2,11 @@
 
 import hashlib
 import os
+import signal
 import stat
 import subprocess
 import tarfile
+import time
 from pathlib import Path
 
 import pytest
@@ -257,3 +259,23 @@ def test_no_bin_dir_after_build_failure(sandbox):
     r = _run({**env, "FAKE_UV_FAIL_PIP": "1"}, "--no-run")
     assert r.returncode == 1
     assert not (home / ".local").exists()
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_interrupt_during_build_restores_the_previous_dir(sandbox, sig):
+    tmp, env, bindir, _, home = sandbox
+    assert Path(env["HOME"]).is_relative_to(tmp)
+    _exe(bindir / "uv", UV.replace('if [ "$1" = "venv" ]', 'if [ "$1" = "pip" ]; then sleep 3; fi\nif [ "$1" = "venv" ]'))
+    v = home / ".odd-claude" / "versions" / VERSION
+    (v / "venv" / "bin").mkdir(parents=True)
+    (v / "hooks.json").write_text("staged")
+    p = subprocess.Popen(
+        ["sh", str(SCRIPT), "--no-run"], env=env, start_new_session=True,
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    time.sleep(1.5)
+    os.killpg(p.pid, sig)
+    p.communicate(timeout=10)
+    assert p.returncode != 0
+    assert (v / "hooks.json").read_text() == "staged"
+    assert not list(v.parent.glob(f".{VERSION}.old-*"))

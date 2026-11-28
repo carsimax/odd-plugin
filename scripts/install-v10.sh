@@ -70,13 +70,17 @@ PAYLOAD="odd-claude-payload-$V.tar.gz"
 TMP=$(mktemp -d)
 BUILDING=""
 OLD=""
-# A failed build removes only what this run created and restores a version dir that existed before.
+# Idempotent: removes only what this run created and restores a version dir that existed before.
 cleanup() {
   rm -rf "$TMP"
-  [ -z "$BUILDING" ] || rm -rf "$VDIR"
-  if [ -n "$BUILDING" ] && [ -n "$OLD" ]; then mv "$OLD" "$VDIR"; fi
+  if [ -n "$BUILDING" ]; then BUILDING=""; rm -rf "$VDIR"; fi
+  if [ -n "$OLD" ] && [ -e "$OLD" ] && [ ! -e "$VDIR" ]; then mv "$OLD" "$VDIR"; fi
+  OLD=""
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'cleanup; exit 129' HUP
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
 
 printf 'Downloading odd-claude %s from %s\n' "$TAG" "$REPO"
 gh release download "$TAG" --repo "$REPO" --dir "$TMP" --pattern "$WHEEL" --pattern "$PAYLOAD" --pattern checksums.txt \
@@ -138,7 +142,7 @@ esac
 
 # Release the temp dir now: exec below skips the EXIT trap.
 cleanup
-trap - EXIT INT TERM
+trap - EXIT HUP INT TERM
 
 [ $# -gt 0 ] || set -- install --yes
 exec "$LAUNCHER" "$@"
