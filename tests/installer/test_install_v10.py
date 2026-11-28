@@ -1,0 +1,161 @@
+"""scripts/install-v10.sh run against fake gh and uv executables in a sandbox."""
+
+import hashlib
+import os
+import stat
+import subprocess
+import tarfile
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install-v10.sh"
+VERSION = "10.0.0"
+WHEEL = f"odd_claude-{VERSION}-py3-none-any.whl"
+PAYLOAD = f"odd-claude-payload-{VERSION}.tar.gz"
+
+GH = """#!/bin/sh
+echo "gh $*" >> "$FAKE_LOG"
+case "$1 $2" in
+  "auth status") [ -z "${FAKE_GH_UNAUTH:-}" ] ;;
+  "release view") echo "v10.0.0" ;;
+  "release download")
+    dir=""; shift 2
+    while [ $# -gt 0 ]; do [ "$1" = "--dir" ] && dir="$2"; shift; done
+    cp "$FAKE_RELEASE"/* "$dir"/ ;;
+  *) exit 2 ;;
+esac
+"""
+
+UV = """#!/bin/sh
+echo "uv $*" >> "$FAKE_LOG"
+if [ "$1" = "venv" ]; then
+  mkdir -p "$2/bin"
+  printf '#!/bin/sh\\necho "odd-claude $*" >> "$FAKE_LOG"\\n' > "$2/bin/odd-claude"
+  chmod 755 "$2/bin/odd-claude"
+fi
+"""
+
+
+def _exe(path: Path, body: str) -> None:
+    path.write_text(body)
+    path.chmod(0o755)
+
+
+@pytest.fixture
+def sandbox(tmp_path):
+    bindir = tmp_path / "fakebin"
+    bindir.mkdir()
+    _exe(bindir / "gh", GH)
+    _exe(bindir / "uv", UV)
+    release = tmp_path / "release"
+    release.mkdir()
+    (release / WHEEL).write_bytes(b"fake wheel")
+    src = tmp_path / "payload-src"
+    (src / "skills").mkdir(parents=True)
+    (src / "skills" / "a.txt").write_text("skill")
+    with tarfile.open(release / PAYLOAD, "w:gz") as tf:
+        tf.add(src / "skills", arcname="skills")
+    _write_sums(release)
+    home = tmp_path / "home"
+    home.mkdir()
+    env = {
+        "PATH": f"{bindir}:/usr/bin:/bin",
+        "HOME": str(home),
+        "ODD_CLAUDE_HOME": str(home / ".odd-claude"),
+        "FAKE_LOG": str(tmp_path / "log"),
+        "FAKE_RELEASE": str(release),
+        "TMPDIR": str(tmp_path),
+    }
+    return tmp_path, env, bindir, release, home
+
+
+def _sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _write_sums(release: Path) -> None:
+    (release / "checksums.txt").write_text(
+        f"{_sha(release / WHEEL)}  {WHEEL}\n{_sha(release / PAYLOAD)}  {PAYLOAD}\n"
+    )
+
+
+def _run(env, *args):
+    return subprocess.run(
+        ["sh", str(SCRIPT), *args], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL
+    )
+
+
+def test_installs_release(sandbox):
+    tmp, env, _, _, home = sandbox
+    r = _run(env)
+    assert r.returncode == 0, r.stderr
+    root = home / ".odd-claude"
+    v = root / "versions" / VERSION
+    assert (v / "skills" / "a.txt").read_text() == "skill"
+    assert (v / "venv" / "bin" / "odd-claude").is_file()
+    assert (root / "current").is_symlink()
+    assert os.readlink(root / "current") == f"versions/{VERSION}"
+    launcher = home / ".local" / "bin" / "odd-claude"
+    assert launcher.read_text() == f'#!/bin/sh\nexec "{root}/current/venv/bin/odd-claude" "$@"\n'
+    assert stat.S_IMODE(launcher.stat().st_mode) == 0o755
+    log = (tmp / "log").read_text().splitlines()
+    assert "gh auth status" in log
+    assert any(l.startswith("gh release view --repo carsimax/odd-plugin") for l in log)
+    assert any(
+        l.startswith(f"gh release download v{VERSION} --repo carsimax/odd-plugin") and WHEEL in l and PAYLOAD in l and "checksums.txt" in l
+        for l in log
+    )
+    assert f"uv venv {v}/venv" in log
+    assert any(l.startswith("uv pip install") and l.endswith(WHEEL) and f"{v}/venv/bin/python" in l for l in log)
+    assert log[-1] == "odd-claude install --yes"
+    assert not (home / ".claude").exists()
+
+
+def test_repo_override_and_no_run(sandbox):
+    tmp, env, *_ = sandbox
+    env["ODD_CLAUDE_REPO"] = "me/fork"
+    r = _run(env, "--no-run")
+    assert r.returncode == 0, r.stderr
+    log = (tmp / "log").read_text()
+    assert "--repo me/fork" in log
+    assert "odd-claude install" not in log
+
+
+@pytest.mark.parametrize("asset", [WHEEL, PAYLOAD])
+def test_checksum_mismatch_writes_nothing(sandbox, asset):
+    tmp, env, _, release, home = sandbox
+    (release / asset).write_bytes(b"tampered")
+    r = _run(env)
+    assert r.returncode == 1
+    assert f"checksum mismatch for {asset}" in r.stderr
+    assert not (home / ".odd-claude").exists()
+    assert not (home / ".local").exists()
+    assert "uv " not in (tmp / "log").read_text()
+
+
+def test_missing_checksum_entry_aborts(sandbox):
+    _, env, _, release, home = sandbox
+    (release / "checksums.txt").write_text(f"{_sha(release / WHEEL)}  {WHEEL}\n")
+    r = _run(env)
+    assert r.returncode == 1
+    assert f"checksums.txt has no entry for {PAYLOAD}" in r.stderr
+    assert not (home / ".odd-claude").exists()
+
+
+def test_missing_uv(sandbox):
+    _, env, bindir, _, home = sandbox
+    (bindir / "uv").unlink()
+    r = _run(env)
+    assert r.returncode == 1
+    assert "uv is required" in r.stderr
+    assert not (home / ".odd-claude").exists()
+
+
+def test_unauthenticated_gh(sandbox):
+    _, env, _, _, home = sandbox
+    env["FAKE_GH_UNAUTH"] = "1"
+    r = _run(env)
+    assert r.returncode == 1
+    assert "gh is not authenticated. Run: gh auth login" in r.stderr
+    assert not (home / ".odd-claude").exists()
