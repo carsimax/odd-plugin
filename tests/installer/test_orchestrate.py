@@ -294,6 +294,14 @@ def test_without_purge_keeps_data_and_backups_with_purge_removes_them_and_the_od
     assert not os.path.exists(ctx.paths.odd_home)
 
 
+def test_purge_also_removes_the_v9_bin_dir_so_the_odd_home_is_gone(tmp_path):
+    home, env, source, ctx = setup(tmp_path)
+    install(home, env, source)
+    put(ctx.paths.odd_home, "bin/odd-claude.mjs", "// v9 bundle\n")
+    run_full_uninstall(UninstallFlowOptions(env=env, homedir=home, runner=machine()[0], purge=True))
+    assert not os.path.exists(ctx.paths.odd_home)
+
+
 # ---------------------------------------------------------------- end to end with the real payload tree
 
 
