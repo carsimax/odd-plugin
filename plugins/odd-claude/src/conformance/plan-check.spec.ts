@@ -26,9 +26,9 @@ test("protocol text puts plan-check between Track and Implement, lint first", ()
   const step = p.indexOf("odd-plan-check");
   assert.ok(track >= 0 && impl > track && step > track && step < impl, "odd-plan-check sits in step 5 or before 6");
   const seg = p.slice(track, impl);
-  assert.ok(seg.indexOf("tasks.js") >= 0 && seg.indexOf("tasks.js") < seg.indexOf("odd-plan-check"), "lint first");
+  assert.ok(seg.indexOf("odd-claude tasks") >= 0 && seg.indexOf("odd-claude tasks") < seg.indexOf("odd-plan-check"), "lint first");
   const r = read("rules/odd-tracking.md");
-  assert.ok(r.indexOf("odd-plan-check") > r.indexOf("tasks.js"), "rule names the agent after the lint");
+  assert.ok(r.indexOf("odd-plan-check") > r.indexOf("odd-claude tasks"), "rule names the agent after the lint");
   assert.match(read("claude-md/05-delegation.md"), /`odd-plan-check`/);
 });
 

@@ -24,9 +24,9 @@ Use on demand when the human asks what went wrong in a session or wants a retros
 
 1. Intake: ask what went wrong in the human's words, and which session: the current one by default, or a transcript path the human gives.
 2. Run the digest (add `--transcript <abs path>` instead of `--session` for a given file):
-   `node "${CLAUDE_PLUGIN_ROOT}/dist/cli/retro.js" --session "${CLAUDE_SESSION_ID}" --data-dir "${CLAUDE_PLUGIN_DATA}"`
+   `odd-claude retro --session "${CLAUDE_SESSION_ID}" --data-dir "${CLAUDE_PLUGIN_DATA}"`
    For the current session also run the stats CLI for cost and time:
-   `node "${CLAUDE_PLUGIN_ROOT}/dist/cli/stats.js" --session "${CLAUDE_SESSION_ID}" --data-dir "${CLAUDE_PLUGIN_DATA}"`
+   `odd-claude stats --session "${CLAUDE_SESSION_ID}" --data-dir "${CLAUDE_PLUGIN_DATA}"`
    For a transcript path the human gives, cost and time come only from the digest's agent launches and tool counts.
 3. Read only the cited lines, one record at a time, cutting each output to about 500 characters; never dump the transcript. Line numbers are absolute, so use exactly:
    `sed -n 'Np' "<path>" | cut -c1-500`
