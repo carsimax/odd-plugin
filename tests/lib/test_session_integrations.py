@@ -161,27 +161,3 @@ def test_real_integration_deps_wiring_and_no_data_dir_log(s):
 def test_real_spawn_child_missing_script_raises():
     with pytest.raises(FileNotFoundError, match="nope.js not found"):
         real_spawn_child(["nope.js"], {})
-
-
-def test_real_spawn_child_falls_back_to_the_v9_node_cli_when_the_python_module_is_missing(monkeypatch, tmp_path):
-    import subprocess
-
-    from odd_claude.lib import session_integrations as si
-
-    calls = []
-
-    class FakePopen:
-        pid = 4242
-
-        def __init__(self, argv, **kw):
-            calls.append((argv, kw))
-
-    monkeypatch.setattr(si.subprocess, "Popen", FakePopen)
-    monkeypatch.setattr(si.importlib.util, "find_spec", lambda m: None)
-    node = tmp_path / "node"
-    node.write_text("#!/bin/sh\n")
-    node.chmod(0o755)
-    assert si.real_spawn_child(["skill-registry.js", "--cwd", "/p"], {"PATH": str(tmp_path), "X": "1", "DROP": None}) == 4242
-    argv, kw = calls[0]
-    assert argv == [str(node), os.path.join(si.module_root(), "dist", "cli", "skill-registry.js"), "--cwd", "/p"]
-    assert kw["start_new_session"] is True and kw["stdout"] == subprocess.DEVNULL and kw["env"] == {"PATH": str(tmp_path), "X": "1"}

@@ -10,11 +10,11 @@ You manage the odd-claude model profile. It lives in the plugin data dir; the in
 
 Current state (read-only; the user's argument text is deliberately NOT part of this command):
 
-!`node "${CLAUDE_PLUGIN_ROOT}/dist/cli/profiles.js" show --data-dir "${CLAUDE_PLUGIN_DATA}" || true`
+!`odd-claude profiles show --data-dir "${CLAUDE_PLUGIN_DATA}" || true`
 
 Presets:
 
-!`node "${CLAUDE_PLUGIN_ROOT}/dist/cli/profiles.js" list --data-dir "${CLAUDE_PLUGIN_DATA}" || true`
+!`odd-claude profiles list --data-dir "${CLAUDE_PLUGIN_DATA}" || true`
 
 The user's argument is: $ARGUMENTS
 
@@ -28,5 +28,5 @@ Steps:
    - `clear`
    If anything else (other words, spaces, quotes, `;`, `$`, backticks, paths), do NOT run any command: say it is not valid, list the valid forms, and ask what they want.
 4. Run with the Bash tool, putting only the validated literal words in the command (never anything else the user typed):
-   `node "${CLAUDE_PLUGIN_ROOT}/dist/cli/profiles.js" <validated words> --data-dir "${CLAUDE_PLUGIN_DATA}"`
+   `odd-claude profiles <validated words> --data-dir "${CLAUDE_PLUGIN_DATA}"`
 5. Show its output. The orchestrator picks the profile up from the next session start (or `/clear`); it travels in the SessionStart context line.

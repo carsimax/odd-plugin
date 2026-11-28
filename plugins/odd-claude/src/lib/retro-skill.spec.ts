@@ -39,7 +39,7 @@ test("skill retro: frontmatter, MIT, model-invocable, trigger words, small body"
 
 test("retro: runs the digest CLI and reads only cited lines, bounded", () => {
   pin(RETRO, [
-    'node "${CLAUDE_PLUGIN_ROOT}/dist/cli/retro.js"',
+    'odd-claude retro',
     "Read only the cited lines, one record at a time, cutting each output to about 500 characters; never dump the transcript",
   ]);
 });
@@ -86,7 +86,7 @@ test("retro: report format sections", () => {
 
 test("retro: cost and time come from the stats CLI; reads use an exact bounded command", () => {
   pin(RETRO, [
-    'node "${CLAUDE_PLUGIN_ROOT}/dist/cli/stats.js" --session "${CLAUDE_SESSION_ID}" --data-dir "${CLAUDE_PLUGIN_DATA}"',
+    'odd-claude stats --session "${CLAUDE_SESSION_ID}" --data-dir "${CLAUDE_PLUGIN_DATA}"',
     "For a transcript path the human gives, cost and time come only from the digest's agent launches and tool counts",
     "sed -n 'Np' \"<path>\" | cut -c1-500",
   ]);

@@ -10,7 +10,7 @@ You manage the odd-claude coordinator mode (full delegation). When `on` (the def
 
 Current state (read-only; the user's argument text is deliberately NOT part of this command):
 
-!`node "${CLAUDE_PLUGIN_ROOT}/dist/cli/coordinator.js" --data-dir "${CLAUDE_PLUGIN_DATA}" || true`
+!`odd-claude coordinator --data-dir "${CLAUDE_PLUGIN_DATA}" || true`
 
 The user's argument is: $ARGUMENTS
 
@@ -19,5 +19,5 @@ Steps:
 1. Show the user the state above exactly as printed.
 2. Validate the argument strictly. It must be EXACTLY one of: `on`, `off`, `status`. If it is empty or `status`, stop after step 1. If it is anything else (spaces, quotes, `;`, `$`, backticks, paths, other words), do NOT run any command: say it is not a valid argument, list the valid ones, and ask the user what they want.
 3. For `on` or `off`, run with the Bash tool, putting only the validated literal in the command (never anything else the user typed):
-   `node "${CLAUDE_PLUGIN_ROOT}/dist/cli/coordinator.js" --action <on|off> --data-dir "${CLAUDE_PLUGIN_DATA}"`
+   `odd-claude coordinator --action <on|off> --data-dir "${CLAUDE_PLUGIN_DATA}"`
 4. Show its output and tell the user the new mode applies from the next session start (or `/clear`).

@@ -42,9 +42,9 @@ Use this skill after installing, removing, creating, moving, or renaming skills,
 
 Result of the refresh just run for this project (read-only injection; no user text is part of the command):
 
-!`node "${CLAUDE_PLUGIN_ROOT}/dist/cli/skill-registry.js" || true`
+!`odd-claude skill-registry || true`
 
-Show that line to the user and report it per the Output Contract. If it says `skipped` for `tracked-target` and the user deliberately asked for the refresh, run `node "${CLAUDE_PLUGIN_ROOT}/dist/cli/skill-registry.js" --force` with the Bash tool (it overrides the Git-tracked guard); otherwise relay the reason.
+Show that line to the user and report it per the Output Contract. If it says `skipped` for `tracked-target` and the user deliberately asked for the refresh, run `odd-claude skill-registry --force` with the Bash tool (it overrides the Git-tracked guard); otherwise relay the reason.
 
 ## Output Contract
 

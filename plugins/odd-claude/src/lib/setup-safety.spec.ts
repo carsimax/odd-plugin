@@ -118,5 +118,5 @@ test("SKILL.md never lets user argument text reach a `!` shell command", () => {
     }
   }
   // the model-run commands must only use a whitelisted mode, never raw $ARGUMENTS
-  assert.doesNotMatch(text.split("\n").filter((l) => l.includes("dist/cli/setup.js")).join("\n"), /\$ARGUMENTS/);
+  assert.doesNotMatch(text.split("\n").filter((l) => l.includes("odd-claude setup")).join("\n"), /\$ARGUMENTS/);
 });
