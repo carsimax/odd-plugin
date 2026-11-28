@@ -210,3 +210,50 @@ def test_payload_without_single_top_dir_aborts(sandbox, names):
     assert r.returncode == 1
     assert "exactly one top-level directory, odd-claude-" in r.stderr
     assert not (home / ".odd-claude").exists()
+
+
+def _stage_old(home):
+    v = home / ".odd-claude" / "versions" / VERSION
+    (v / "venv" / "bin").mkdir(parents=True)
+    (v / "hooks.json").write_text("staged")
+    (v / "stale.txt").write_text("old")
+    return v
+
+
+def test_failure_keeps_a_version_dir_that_existed_before(sandbox):
+    _, env, bindir, _, home = sandbox
+    _exe(bindir / "uv", STRICT_UV)
+    v = _stage_old(home)
+    r = _run({**env, "FAKE_UV_FAIL_PIP": "1"}, "--no-run")
+    assert r.returncode == 1
+    assert (v / "hooks.json").read_text() == "staged"
+    assert (v / "venv" / "bin").is_dir()
+    assert [p.name for p in v.parent.iterdir()] == [VERSION]
+
+
+def test_failure_keeps_broken_dir_current_points_at(sandbox):
+    _, env, bindir, _, home = sandbox
+    _exe(bindir / "uv", STRICT_UV)
+    v = _stage_old(home)
+    os.symlink(f"versions/{VERSION}", home / ".odd-claude" / "current")
+    r = _run({**env, "FAKE_UV_FAIL_PIP": "1"}, "--no-run")
+    assert r.returncode == 1
+    assert (v / "hooks.json").read_text() == "staged"
+
+
+def test_rebuild_over_existing_dir_replaces_it(sandbox):
+    _, env, bindir, _, home = sandbox
+    _exe(bindir / "uv", STRICT_UV)
+    v = _stage_old(home)
+    r = _run(env, "--no-run")
+    assert r.returncode == 0, r.stderr
+    assert not (v / "stale.txt").exists()
+    assert (v / "skills" / "a.txt").is_file()
+    assert [p.name for p in v.parent.iterdir()] == [VERSION]
+
+
+def test_no_bin_dir_after_build_failure(sandbox):
+    _, env, _, _, home = sandbox
+    r = _run({**env, "FAKE_UV_FAIL_PIP": "1"}, "--no-run")
+    assert r.returncode == 1
+    assert not (home / ".local").exists()

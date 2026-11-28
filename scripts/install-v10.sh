@@ -69,8 +69,13 @@ PAYLOAD="odd-claude-payload-$V.tar.gz"
 
 TMP=$(mktemp -d)
 BUILDING=""
-# A half-built version dir is removed so a retry starts clean and `current` never points at it.
-cleanup() { rm -rf "$TMP"; [ -z "$BUILDING" ] || rm -rf "$VDIR"; }
+OLD=""
+# A failed build removes only what this run created and restores a version dir that existed before.
+cleanup() {
+  rm -rf "$TMP"
+  [ -z "$BUILDING" ] || rm -rf "$VDIR"
+  if [ -n "$BUILDING" ] && [ -n "$OLD" ]; then mv "$OLD" "$VDIR"; fi
+}
 trap cleanup EXIT INT TERM
 
 printf 'Downloading odd-claude %s from %s\n' "$TAG" "$REPO"
@@ -101,10 +106,11 @@ TOPS=$(tar -tzf "$TMP/$PAYLOAD" | awk -F/ 'NF < 2 || $1 == "" || $1 == "." || $1
   || die "could not read $PAYLOAD"
 [ "$TOPS" = "odd-claude-$V" ] || die "payload $PAYLOAD must contain exactly one top-level directory, odd-claude-$V; refusing to install"
 
-mkdir -p "$BIN_DIR"
 if [ "$(readlink "$HOME_DIR/current" 2>/dev/null || true)" = "versions/$V" ] && [ -x "$VDIR/venv/bin/odd-claude" ]; then
   printf 'odd-claude %s is already installed; keeping it\n' "$V"
 else
+  mkdir -p "$HOME_DIR/versions"
+  if [ -e "$VDIR" ]; then OLD="$HOME_DIR/versions/.$V.old-$$"; mv "$VDIR" "$OLD"; fi
   mkdir -p "$VDIR"
   BUILDING=1
   uv venv --clear "$VDIR/venv" || die "uv venv failed"
@@ -112,7 +118,9 @@ else
   tar -xzf "$TMP/$PAYLOAD" --strip-components=1 -C "$VDIR" || die "extracting the payload failed"
   ln -sfn "versions/$V" "$HOME_DIR/current"
   BUILDING=""
+  [ -z "$OLD" ] || rm -rf "$OLD"
 fi
+mkdir -p "$BIN_DIR"
 
 LAUNCHER="$BIN_DIR/odd-claude"
 LSTAGE="$BIN_DIR/.odd-claude.$$"
