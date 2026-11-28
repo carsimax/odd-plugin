@@ -31,6 +31,10 @@ USAGE = "usage: odd-claude <command> [args...]\ncommands: " + ", ".join(COMMANDS
 
 def main() -> int:
     argv = sys.argv[1:]
+    if argv and argv[0] not in ("-h", "--help", "help") and argv[0].startswith("-") or not argv and sys.stdin.isatty() and sys.stdout.isatty():
+        from ..tui.main import main as tui_main  # no command (or flags only): the interactive installer, as in v9
+
+        return tui_main(argv)
     if not argv or argv[0] in ("-h", "--help", "help"):
         sys.stdout.write(USAGE + "\n")
         return 0
