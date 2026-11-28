@@ -5,6 +5,7 @@ kind + project) so repeated SessionStart events never spawn overlapping runs."""
 import dataclasses
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
@@ -15,6 +16,7 @@ from .codegraph import INIT_TIMEOUT_MS, is_broad_directory, plan_warmup, real_ha
 from .codegraph_trust import is_trusted_project
 from .lock import LockOptions, acquire_lock, lock_path, release_lock, set_lock_pid
 from .pid import is_pid_alive
+from .root import module_root
 from .skill_registry import NO_REGISTRY_ENV, peek_registry
 from .state import StateOptions, resolve_data_dir
 
@@ -101,8 +103,14 @@ def real_spawn_child(args: list[str], env: Mapping[str, str | None]) -> int | No
         found = importlib.util.find_spec(module) is not None
     except (ImportError, ValueError):
         found = False
+    clean_env = {k: v for k, v in env.items() if v is not None}
     if not found:
-        raise FileNotFoundError(f"{name} not found")
+        # shortcut: falls back to the v9 node CLI until Phase 5 ports <name>; remove in Phase 5
+        script = os.path.join(module_root(), "dist", "cli", name)
+        node = shutil.which("node", path=clean_env.get("PATH"))
+        if not os.path.exists(script) or node is None:
+            raise FileNotFoundError(f"{name} not found")
+        return subprocess.Popen([node, script, *rest], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=clean_env).pid
     child = subprocess.Popen([sys.executable, "-m", module, *rest], start_new_session=True, stdin=subprocess.DEVNULL,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={k: v for k, v in env.items() if v is not None})
     return child.pid
