@@ -1,0 +1,31 @@
+"""Port of v9 lib/version.spec.ts: the version comes from `pyproject.toml` (the install root's single source of truth)."""
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+from odd_claude.lib.version import plugin_version
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_plugin_version_matches_pyproject_and_is_semver():
+    manifest = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert plugin_version() == manifest["project"]["version"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", plugin_version())
+
+
+def test_plugin_version_reads_the_pyproject_of_the_given_root(tmp_path):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "9.8.7"\n', encoding="utf-8")
+    assert plugin_version(str(tmp_path)) == "9.8.7"
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\n', encoding="utf-8")
+    with pytest.raises(Exception, match="version"):
+        plugin_version(str(tmp_path))
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = 9\n', encoding="utf-8")
+    with pytest.raises(Exception, match="pyproject.toml has no string `version`"):
+        plugin_version(str(tmp_path))
+
+
+def test_a_root_without_pyproject_fails():
+    with pytest.raises(OSError):
+        plugin_version("/nonexistent-odd-root")
