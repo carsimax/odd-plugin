@@ -18,9 +18,10 @@ from installer.test_orchestrate import CHILD, checkout, install, machine, reappl
 from installer.update_kit import make_release, ok
 from odd_claude.installer.args import parse_args
 from odd_claude.installer.cli import CliIo
+from odd_claude.installer.extras import DEFAULT_EXTRAS
 from odd_claude.installer.mcp import default_runner
 from odd_claude.installer.models import default_selection, read_selection
-from odd_claude.installer.orchestrate import StepResult, apply_models, backups_of, flow_context
+from odd_claude.installer.orchestrate import FullResult, StepResult, apply_models, backups_of, flow_context
 from odd_claude.installer.payload import active_version
 from odd_claude.tui.app import OddApp
 from odd_claude.tui.services import create_services
@@ -386,3 +387,37 @@ def test_install_flow_manifest_equals_the_cli_install_ignoring_installed_at(tmp_
     assert tui.pop("installedAt") and cli.pop("installedAt")
     assert tui == cli and tui["oddVersion"] == "10.0.0" and tui["files"]
     assert active_version(paths) == "10.0.0"
+
+
+# ---------------------------------------------------------------- parity with v9 services.ts and screens.tsx
+
+
+def test_force_reaches_the_update_plan_and_run_but_not_the_install(tmp_path, monkeypatch):
+    """v9 services.ts passes `args.force` to the update dry run and the update run only."""
+    from odd_claude.tui import services as S
+    from odd_claude.tui.services import RunRequest
+
+    seen = {}
+    monkeypatch.setattr(S, "run_update_flow", lambda o, on_step=None: seen.setdefault("update", []).append((o.force, o.dry_run)) or FullResult(ok=True))
+    monkeypatch.setattr(S, "run_full_install", lambda o, on_step=None: seen.setdefault("install", []).append(o.force) or FullResult(ok=True))
+    monkeypatch.setattr(S, "plan_full_install", lambda o: seen.setdefault("plan", []).append(o.force) or FullResult(ok=True))
+    w = World(tmp_path, ["--force"])
+    sel, ex = default_selection(), DEFAULT_EXTRAS
+    w.services.plan(RunRequest("update", sel, ex, False, False))
+    w.services.run(RunRequest("update", sel, ex, False, False), lambda s: None)
+    w.services.run(RunRequest("install", sel, ex, False, False), lambda s: None)
+    w.services.plan(RunRequest("install", sel, ex, False, False))
+    assert seen == {"update": [(True, True), (True, False)], "install": [False], "plan": [False]}
+
+
+def test_the_review_screen_shows_the_v9_hint(tmp_path):
+    w = World(tmp_path)
+    w.install()
+
+    async def s(app, pilot):
+        await menu(app, pilot, 2)
+        await pilot.press("enter", "enter")
+        await on_screen(pilot, app, "Review")
+        assert "enter run  esc back  q quit" in text(app)
+
+    drive(w.services, s)

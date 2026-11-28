@@ -33,7 +33,7 @@ class Services:
         return {"env": self.io.env, "homedir": self.io.homedir, "runner": self.io.runner}
 
     def _install(self, req: RunRequest, **kw) -> InstallFlowOptions:
-        return InstallFlowOptions(**self._base(), source=self.args.source, selection=req.selection, extras=req.extras, deps=req.deps, confirm_dep=lambda _a: req.deps, force=self.args.force, **kw)
+        return InstallFlowOptions(**self._base(), source=self.args.source, selection=req.selection, extras=req.extras, deps=req.deps, confirm_dep=lambda _a: req.deps, **kw)
 
     def detect(self) -> Detection:
         return detect(self.io.env, self.io.homedir, self.io.runner)
