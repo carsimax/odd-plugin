@@ -13,8 +13,8 @@ test(`ODD_IMPL=${IMPL}`, () => {
 });
 
 test("the resolver resolves the ported entries and names the missing one otherwise (py), and resolves every entry for ts", () => {
-  const names = ["coordinator", "setup", "status", "review-mode", "hook-runner", "review-server", "check-naming", "stats", "retro", "statusline", "release-payload", "bump-version"] as const;
-  const ported = ["review-mode", "review-server", "hook-runner", "stats", "retro", "coordinator", "setup", "status"]; // phases 3-5; each later phase adds its entries here and to PY_ENTRIES
+  const names = ["coordinator", "setup", "status", "review-mode", "hook-runner", "review-server", "check-naming", "stats", "retro", "statusline", "release-payload", "bump-version", "installer"] as const;
+  const ported = ["review-mode", "review-server", "hook-runner", "stats", "retro", "coordinator", "setup", "status", "installer"]; // phases 3-6; each later phase adds its entries here and to PY_ENTRIES
   for (const n of names) {
     if (IMPL === "py" && !ported.includes(n)) assert.throws(() => entry(n), new RegExp(`ODD_IMPL=py: no Python entry for "${n}"`));
     else assert.ok(entry(n).args.length > 0, n);
