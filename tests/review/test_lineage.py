@@ -4,9 +4,12 @@ import os
 
 import pytest
 
+from lib.v9_oracle import DIST, v9
 from odd_claude.review.lineage import find_lineage, has_role, lenses_pending, read_raw_state
 from odd_claude.review.state import burn, start
 from odd_claude.review.store import create_state, store_root_for, update_state
+
+V9_AVAILABLE = (DIST / "review" / "lineage.js").exists()
 
 
 def rec(lenses, results):
@@ -139,3 +142,16 @@ def test_find_lineage_skips_a_lineage_whose_state_appears_between_the_read_and_t
 
     monkeypatch.setattr(mod, "read_state", read_then_appear)
     assert "unreadable" not in find_lineage(cd, low(1)["record"]["target_identity"], "workspace")
+
+
+def test_find_lineage_claims_nothing_for_a_lineage_left_without_state_by_a_crash(tmp_path):
+    """kill -9 mid-create: no review-state.json, at most a stray .atomic-* temp holding the record. Matches v9."""
+    cd = str(tmp_path)
+    create_state(cd, low(1)["record"])
+    os.unlink(state_path(cd, 1))
+    with open(os.path.join(store_root_for(cd), "review-0000000000000001", ".atomic-1-ab"), "w") as f:
+        json.dump(low(1)["record"], f)
+    target = low(1)["record"]["target_identity"]
+    assert find_lineage(cd, target, "workspace") == {}
+    if V9_AVAILABLE:
+        assert v9("review/lineage", "findLineage", cd, target, "workspace") == {}
