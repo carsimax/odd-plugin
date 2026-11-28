@@ -41,17 +41,11 @@ def test_builtin_plugin_changes_equal_v9(sel):
     assert {"changes": py.changes, "unknown": py.unknown, "protectedSkipped": py.protected_skipped} == v9(INST + "builtin-plugins", "builtinPluginChanges", PLUGINS, sel)
 
 
-@pytest.mark.parametrize("engram,brew", [(a, b) for a in (True, False) for b in (True, False)])
-def test_plan_deps_engram_and_present_codegraph_equal_v9(engram, brew):
-    js = v9(INST + "deps", "planDeps", {"engram": engram, "codegraph": True, "brew": brew, "npm": False})
-    py = plan_deps({"engram": engram, "codegraph": True, "brew": brew, "uv": True, "gh": True})
-    assert py == js  # uv/gh/npm only matter for a missing codegraph, which is the intended difference
-
-
-def test_plan_deps_missing_codegraph_is_the_only_difference():
-    js = v9(INST + "deps", "planDeps", {"engram": True, "codegraph": False, "brew": True, "npm": True})
-    py = plan_deps({"engram": True, "codegraph": False, "brew": True, "uv": True, "gh": True})
-    assert js[0] == py[0] and js[1]["status"] == "install" and py[1]["status"] == "manual"
+@pytest.mark.parametrize("engram,codegraph,brew,npm", [(a, b, c, e) for a in (True, False) for b in (True, False) for c in (True, False) for e in (True, False)])
+def test_plan_deps_equal_v9_for_engram_and_codegraph(engram, codegraph, brew, npm):
+    js = v9(INST + "deps", "planDeps", {"engram": engram, "codegraph": codegraph, "brew": brew, "npm": npm})
+    py = plan_deps({"engram": engram, "codegraph": codegraph, "brew": brew, "npm": npm, "uv": True, "gh": True})
+    assert py == js  # uv and gh only add entries when missing, the intended difference
 
 
 # ---- hooks -------------------------------------------------------------------------------------------------------------
@@ -200,3 +194,11 @@ def test_apply_and_restore_equal_v9_on_twin_sandboxes(tmp_path, name):
 
     assert norm(py, dirs[0]) == norm(js, dirs[1])
     assert norm(snapshot(dirs[0]), dirs[0]) == norm(snapshot(dirs[1]), dirs[1])
+
+
+@pytest.mark.parametrize("home", ["default", "/custom/home"])
+def test_build_hook_entries_shape_v9_equals_v9_with_no_masking(odd_root, home):
+    default = os.path.dirname(odd_root)
+    odd_home = default if home == "default" else home
+    js = v9(INST + "hooks-config", "buildHookEntries", {"oddRoot": odd_root, "oddHome": odd_home, "defaultOddHome": default})
+    assert build_hook_entries(odd_root, odd_home, default, shape="v9") == js

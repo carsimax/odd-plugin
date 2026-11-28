@@ -150,3 +150,18 @@ def test_install_over_a_v9_install_replaces_the_node_entries_and_uninstall_leave
     assert cmds == ["foreign.sh", f'"{sb.odd_root}/venv/bin/python" -m odd_claude.hooks.run SessionStart']
     uninstall_hooks(sb.opts)
     assert sb.read() == {"hooks": {"SessionStart": [FOREIGN]}}
+
+
+def test_shape_v9_builds_the_v9_node_command_and_install_rewrites_v10_entries_back(sb):
+    e9 = build_hook_entries(sb.odd_root, sb.odd_home, sb.odd_home, shape="v9")
+    assert e9["SessionStart"][0]["hooks"][0]["command"] == f'node "{sb.odd_root}/dist/hooks/run.js" SessionStart'
+    assert build_hook_entries(sb.odd_root, "/c", sb.odd_home, shape="v9")["SessionStart"][0]["hooks"][0]["command"] == f'ODD_CLAUDE_HOME="/c" node "{sb.odd_root}/dist/hooks/run.js" SessionStart'
+    sb.init({"hooks": {"SessionStart": [FOREIGN]}})
+    install_hooks(sb.opts)
+    v9opts = HooksOpts(sb.settings, sb.backup_dir, sb.odd_root, sb.odd_home, sb.odd_home, shape="v9")
+    assert install_hooks(v9opts).status == "applied"
+    cmds = [h["command"] for g in sb.read()["hooks"]["SessionStart"] for h in g["hooks"]]
+    assert cmds == ["foreign.sh", f'node "{sb.odd_root}/dist/hooks/run.js" SessionStart']
+    assert install_hooks(v9opts).status == "unchanged"
+    assert uninstall_hooks(v9opts).status == "applied"
+    assert sb.read() == {"hooks": {"SessionStart": [FOREIGN]}}

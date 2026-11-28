@@ -37,10 +37,12 @@ def _remove_argv(name: str) -> list[str]:
     return ["mcp", "remove", "-s", "user", name]
 
 
-def _wanted(odd_root: str) -> list[tuple[str, list[str]]]:
+def _wanted(odd_root: str, shape: str = "v10") -> list[tuple[str, list[str]]]:
+    """`shape="v9"` registers odd-review with the node command, used when rolling back to v9."""
     root = re.sub(r"/+$", "", odd_root)
+    review = ["node", f"{root}/dist/mcp/review-server.js"] if shape == "v9" else [f"{root}/venv/bin/python", "-m", "odd_claude.mcp.review_server"]
     return [
-        ("odd-review", _add_argv("odd-review", [f"{root}/venv/bin/python", "-m", "odd_claude.mcp.review_server"])),
+        ("odd-review", _add_argv("odd-review", review)),
         ("codegraph", _add_argv("codegraph", ["codegraph", "serve", "--mcp"])),
     ]
 
@@ -78,12 +80,21 @@ def _detect(runner: McpRunner, env: Mapping[str, str] | None, name: str, list_ca
     return ("exists", "already registered") if _list_has(lst.stdout, name) else ("absent", "not registered")
 
 
-def plan_mcp(runner: McpRunner, odd_root: str, env: Mapping[str, str] | None = None) -> dict[str, Any]:
+#: Servers whose command depends on the install shape: when we recorded one and it is registered, it is re-registered with the current command.
+_REWRITABLE = {"odd-review"}
+
+
+def plan_mcp(runner: McpRunner, odd_root: str, env: Mapping[str, str] | None = None, state_path: str | None = None, shape: str = "v10") -> dict[str, Any]:
     cache: dict[str, RunResult] = {}
+    rec = _mcp_added(read_odd_state(state_path)) if state_path else None
+    ours = rec if isinstance(rec, list) else []
     servers = []
-    for name, argv in _wanted(odd_root):
+    for name, argv in _wanted(odd_root, shape):
         state, detail = _detect(runner, env, name, cache)
-        servers.append({"name": name, "argv": argv, "detail": detail, "action": "skip-existing" if state == "exists" else "add" if state == "absent" else "unknown"})
+        action = "skip-existing" if state == "exists" else "add" if state == "absent" else "unknown"
+        if action == "skip-existing" and name in _REWRITABLE and name in ours:
+            action, detail = "rewrite", "registered by us with another command"
+        servers.append({"name": name, "argv": argv, "detail": detail, "action": action})
     return {"servers": servers}
 
 
@@ -112,7 +123,7 @@ def _remove_legacy_peers(data_dir: str) -> None:
         os.unlink(p)
 
 
-def apply_mcp(runner: McpRunner, odd_root: str, state_path: str, env: Mapping[str, str] | None = None, data_dir: str | None = None) -> dict[str, list[dict[str, str]]]:
+def apply_mcp(runner: McpRunner, odd_root: str, state_path: str, env: Mapping[str, str] | None = None, data_dir: str | None = None, shape: str = "v10") -> dict[str, list[dict[str, str]]]:
     results: list[dict[str, str]] = []
     if data_dir:
         try:
@@ -142,12 +153,17 @@ def apply_mcp(runner: McpRunner, odd_root: str, state_path: str, env: Mapping[st
         cur = _mcp_added(state)
         write_odd_state(state_path, _with_added(state, [n for n in (cur or []) if n not in retired]))
     added: list[str] = []
-    for s in plan_mcp(runner, odd_root, env)["servers"]:
+    for s in plan_mcp(runner, odd_root, env, state_path, shape)["servers"]:
         if s["action"] == "skip-existing":
             results.append({"name": s["name"], "status": "skipped", "detail": s["detail"]})
         elif s["action"] == "unknown":
             results.append({"name": s["name"], "status": "unknown", "detail": s["detail"]})
         else:
+            if s["action"] == "rewrite":
+                rm = _run(runner, _remove_argv(s["name"]), env)
+                if rm.code != 0:
+                    results.append({"name": s["name"], "status": "failed", "detail": _text(rm)})
+                    continue
             r = _run(runner, s["argv"], env)
             if r.code == 0:
                 added.append(s["name"])

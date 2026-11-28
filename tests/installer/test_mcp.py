@@ -201,12 +201,12 @@ def test_apply_removes_the_legacy_peers_directory_a_missing_directory_is_fine(st
 
 def test_a_recorded_odd_peers_the_user_already_removed_is_dropped_without_a_remove_call(state):
     runner, calls, _ = fake(["odd-review", "codegraph"])
-    state_with(state, ["odd-peers", "odd-review"])
+    state_with(state, ["odd-peers"])
     r = apply_mcp(runner, "/o/current", state, env=ENV)
     assert not any(a[1] == "remove" for a in mut(calls))
     peers = next(x for x in r["results"] if x["name"] == "odd-peers")
     assert peers["status"] == "removed" and "already absent" in peers["detail"]
-    assert added_of(state) == ["odd-review"]
+    assert added_of(state) == []
 
 
 def test_a_remove_failure_saying_not_found_counts_as_already_removed(state):
@@ -273,3 +273,57 @@ def test_foreign_state_keys_survive_apply_and_remove(state):
     with open(state) as f:
         st = json.load(f)
     assert st["update"] == {"checkedAt": "x"} and st["settings"] == {} and st["mcp"] == {"added": []}
+
+
+V9_REVIEW_ARGV = ["mcp", "add", "-s", "user", "odd-review", "--", "node", "/o/current/dist/mcp/review-server.js"]
+
+
+def test_apply_mcp_rewrites_our_recorded_v9_registration(tmp_path):
+    st = tmp_path / "state.json"
+    st.write_text('{"mcp":{"added":["odd-review"]},"version":1}\n')
+    calls, ex = [], {"odd-review"}
+
+    def r(cmd, args, env=None):
+        calls.append(args)
+        if args[:2] == ["mcp", "get"]:
+            return RunResult(0, "ok", "") if args[2] in ex else RunResult(1, "", f"No MCP server found with name: {args[2]}")
+        if args[1] == "remove":
+            ex.discard(args[4])
+        if args[1] == "add":
+            ex.add(args[4])
+        return RunResult(0, "", "")
+
+    res = apply_mcp(r, "/h/.odd-claude/current", str(st))
+    assert ["mcp", "remove", "-s", "user", "odd-review"] in calls
+    assert ["mcp", "add", "-s", "user", "odd-review", "--", "/h/.odd-claude/current/venv/bin/python", "-m", "odd_claude.mcp.review_server"] in calls
+    assert calls.index(["mcp", "remove", "-s", "user", "odd-review"]) < calls.index(next(a for a in calls if a[1] == "add" and a[4] == "odd-review"))
+    assert next(x for x in res["results"] if x["name"] == "odd-review")["status"] == "added"
+    assert added_of(str(st)) == ["odd-review", "codegraph"]
+
+
+def test_a_registered_server_we_did_not_record_is_never_rewritten(state):
+    runner, calls, reg = fake(["odd-review"])
+    state_with(state, ["codegraph"])
+    r = apply_mcp(runner, "/o/current", state, env=ENV)
+    assert not any(a[1] == "remove" for a in mut(calls))
+    assert next(x for x in r["results"] if x["name"] == "odd-review")["status"] == "skipped"
+
+
+def test_a_failed_rewrite_removal_leaves_the_server_recorded_and_untouched(state):
+    base, calls, reg = fake(["odd-review", "codegraph"])
+    runner = lambda c, a, env=None: RunResult(1, "", "remove failed") if a[1] == "remove" else base(c, a, env)
+    state_with(state, ["odd-review"])
+    r = apply_mcp(runner, "/o/current", state, env=ENV)
+    assert next(x for x in r["results"] if x["name"] == "odd-review") == {"name": "odd-review", "status": "failed", "detail": "remove failed"}
+    assert not any(a[1] == "add" for a in mut(calls))
+    assert added_of(state) == ["odd-review"]
+
+
+def test_shape_v9_registers_odd_review_with_the_node_argv_and_rewrites_a_recorded_v10_one(state):
+    runner, calls, reg = fake(["odd-review"])
+    state_with(state, ["odd-review"])
+    apply_mcp(runner, "/o/current/", state, env=ENV, shape="v9")
+    assert ["mcp", "remove", "-s", "user", "odd-review"] in mut(calls)
+    assert V9_REVIEW_ARGV in mut(calls)
+    assert plan_mcp(fake([])[0], "/o/current", shape="v9")["servers"][0]["argv"] == V9_REVIEW_ARGV
+    assert plan_mcp(fake([])[0], "/o/current")["servers"][0]["argv"] == REVIEW_ARGV

@@ -22,7 +22,10 @@ def _root(odd_root: str) -> str:
     return re.sub(r"/+$", "", odd_root)
 
 
-def _run_cmd(odd_root: str, event: str) -> str:
+def _run_cmd(odd_root: str, event: str, shape: str = "v10") -> str:
+    """`shape="v9"` is the node command, used when rolling back to v9 (whose own installer does not recognise the Python shape)."""
+    if shape == "v9":
+        return f'node "{_root(odd_root)}/dist/hooks/run.js" {event}'
     return f'"{_root(odd_root)}/venv/bin/python" -m odd_claude.hooks.run {event}'
 
 
@@ -36,7 +39,7 @@ def _is_ours(hook: object, odd_root: str) -> bool:
     return isinstance(hook, dict) and isinstance(hook.get("command"), str) and any(m in hook["command"] for m in _markers(odd_root))
 
 
-def build_hook_entries(odd_root: str, odd_home: str | None = None, default_odd_home: str | None = None) -> HookEntries:
+def build_hook_entries(odd_root: str, odd_home: str | None = None, default_odd_home: str | None = None, shape: str = "v10") -> HookEntries:
     with open(os.path.join(odd_root, "hooks", "hooks.json"), encoding="utf-8", errors="replace") as f:
         src = json.load(f)
     prefix = "" if odd_home == default_odd_home else f'ODD_CLAUDE_HOME="{odd_home}" '
@@ -44,7 +47,7 @@ def build_hook_entries(odd_root: str, odd_home: str | None = None, default_odd_h
     for event, groups in (src.get("hooks") or {}).items():
         built = []
         for g in groups:
-            group = {**g, "hooks": [{**h, "command": f"{prefix}{_run_cmd(odd_root, event)}"} for h in g["hooks"]]}
+            group = {**g, "hooks": [{**h, "command": f"{prefix}{_run_cmd(odd_root, event, shape)}"} for h in g["hooks"]]}
             if isinstance(g.get("matcher"), str):
                 group["matcher"] = "|".join(m for m in g["matcher"].split("|") if m != _PLUGIN_CODEGRAPH)
             built.append(group)
@@ -127,6 +130,8 @@ class HooksOpts:
     odd_home: str | None = None
     default_odd_home: str | None = None
     now: datetime | None = None
+    #: "v10" (Python command) or "v9" (node command, for rollback).
+    shape: str = "v10"
 
 
 def _replace_with(target: Settings, nxt: Settings) -> None:
@@ -135,7 +140,7 @@ def _replace_with(target: Settings, nxt: Settings) -> None:
 
 
 def install_hooks(opts: HooksOpts) -> WriteResult:
-    entries = build_hook_entries(opts.odd_root, opts.odd_home, opts.default_odd_home)
+    entries = build_hook_entries(opts.odd_root, opts.odd_home, opts.default_odd_home, opts.shape)
     return update_settings_file(opts, lambda s: _replace_with(s, merge_hooks(unmerge_hooks(s, opts.odd_root), entries)))
 
 

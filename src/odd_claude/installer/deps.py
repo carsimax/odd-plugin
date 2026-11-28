@@ -1,6 +1,6 @@
 """External dependencies (Engram, codegraph): detect, plan and install behind an injected runner and a confirm callback (port of v9 installer/deps.ts).
 MCP registration is not done here; apply_mcp registers the codegraph server.
-v10 differences: the node/npm probe becomes uv and gh (the installer's own requirements), and codegraph, a node tool, is installed by hand instead of through npm."""
+v10 difference: uv and gh (the installer's own requirements) are probed too and a missing one is a manual step; npm stays an optional probe used only to offer the v9 codegraph install."""
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -34,7 +34,7 @@ def detect_deps(runner: McpRunner, env: Mapping[str, str] | None = None) -> Deps
     def has(cmd: str, arg: str) -> bool:
         return _run(runner, cmd, [arg], env).code == 0
 
-    return {"engram": has("engram", "version"), "codegraph": has("codegraph", "--version"), "brew": has("brew", "--version"), "uv": has("uv", "--version"), "gh": has("gh", "--version")}
+    return {"engram": has("engram", "version"), "codegraph": has("codegraph", "--version"), "brew": has("brew", "--version"), "npm": has("npm", "--version"), "uv": has("uv", "--version"), "gh": has("gh", "--version")}
 
 
 def plan_deps(d: DepsDetected) -> list[DepAction]:
@@ -46,9 +46,15 @@ def plan_deps(d: DepsDetected) -> list[DepAction]:
         engram = {"name": "engram", "status": "manual", "steps": [], "instructions": f"Homebrew was not found. Install Engram manually ({ENGRAM_URL}), then run `engram setup claude-code`."}
     if d["codegraph"]:
         codegraph: DepAction = {"name": "codegraph", "status": "present", "steps": []}
+    elif d["npm"]:
+        codegraph = {"name": "codegraph", "status": "install", "steps": [{"cmd": "npm", "args": ["install", "-g", _CODEGRAPH_PKG]}]}
     else:
-        codegraph = {"name": "codegraph", "status": "manual", "steps": [], "instructions": f"codegraph was not found. Install it manually with `npm install -g {_CODEGRAPH_PKG}`."}
-    return [engram, codegraph]
+        codegraph = {"name": "codegraph", "status": "manual", "steps": [], "instructions": f"npm was not found. Install codegraph manually with `npm install -g {_CODEGRAPH_PKG}`."}
+    plan = [engram, codegraph]
+    for tool, hint in (("uv", "https://docs.astral.sh/uv/"), ("gh", "https://cli.github.com/")):
+        if not d[tool]:
+            plan.append({"name": tool, "status": "manual", "steps": [], "instructions": f"{tool} was not found. It is required to install and update odd-claude v10; install it manually ({hint})."})
+    return plan
 
 
 def install_deps(runner: McpRunner, confirm: Callable[[DepAction], bool], env: Mapping[str, str] | None = None) -> list[DepResult]:
