@@ -1,0 +1,48 @@
+"""The single `odd-claude` console entrypoint: `odd-claude <command> [args...]` forwards the remaining argv to the command module's own `main`
+(each `python -m odd_claude.cli.<name>` keeps working). Modules are imported lazily, so a command never pays for the others."""
+import importlib
+import sys
+
+from ..lib.system import CliResult, run_main
+
+#: command -> module
+COMMANDS = {
+    "background-subagents": "odd_claude.cli.background_subagents",
+    "codegraph-trust": "odd_claude.cli.codegraph_trust",
+    "codegraph-warm": "odd_claude.cli.codegraph_warm",
+    "coordinator": "odd_claude.cli.coordinator",
+    "doctor": "odd_claude.cli.doctor",
+    "profiles": "odd_claude.cli.profiles",
+    "retro": "odd_claude.cli.retro",
+    "review-mode": "odd_claude.cli.review_mode",
+    "scratch": "odd_claude.cli.scratch",
+    "setup": "odd_claude.cli.setup",
+    "skill-registry": "odd_claude.cli.skill_registry",
+    "stats": "odd_claude.cli.stats",
+    "status": "odd_claude.cli.status",
+    "tasks": "odd_claude.cli.tasks",
+    "hook": "odd_claude.hooks.run",  # hook <Event>
+    "mcp": "odd_claude.mcp.review_server",  # mcp review
+}
+USAGE = "usage: odd-claude <command> [args...]\ncommands: " + ", ".join(COMMANDS) + "\nhook <Event> runs a hook; mcp review serves the review MCP server (stdio)."
+
+
+def main() -> int:
+    argv = sys.argv[1:]
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        sys.stdout.write(USAGE + "\n")
+        return 0
+    name, rest = argv[0], argv[1:]
+    if name not in COMMANDS or (name == "mcp" and rest[:1] != ["review"]):
+        sys.stderr.write(f"error: unknown command {' '.join(argv[:2]) if name == 'mcp' else name}\n{USAGE}\n")
+        return 2
+    sys.argv = [f"odd-claude {name}", *(rest[1:] if name == "mcp" else rest)]
+    fn = importlib.import_module(COMMANDS[name]).main
+    if name in ("hook", "mcp"):
+        return fn()
+    code = run_main("__main__", fn)  # same stdout/stderr/exit-code handling as `python -m`
+    return 0 if code is None else code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

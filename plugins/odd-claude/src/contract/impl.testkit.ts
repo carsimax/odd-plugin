@@ -2,7 +2,7 @@
 // products through `entry`/`run` and never build a path to a product file themselves.
 //   ODD_IMPL=ts (default): the compiled TypeScript product (`dist/`, and `dist-test/mcp/review-server.js` for the server).
 //   ODD_IMPL=py: the Python product runs from the repo venv (`.venv/bin/python -m <module>`, the absolute-interpreter shape of the phase 0
-//   command-shape spike). Only the entries ported so far are in PY_ENTRIES (phase 3: review-mode, review-server; phase 4: hook-runner, stats, retro, tasks); resolving any other entry
+//   command-shape spike). Only the entries ported so far are in PY_ENTRIES (phase 3: review-mode, review-server; phase 4: hook-runner, stats, retro, tasks; phase 5: coordinator, setup, status); resolving any other entry
 //   throws a message naming it, so a test that needs a later phase's entry fails on exactly that (each later phase adds its rows).
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding, type SpawnSyncReturns } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -45,6 +45,9 @@ const TS_ENTRIES: Record<EntryName, Entry> = {
 
 const PYTHON = join(REPO_ROOT, ".venv", "bin", "python");
 const PY_ENTRIES: Partial<Record<EntryName, Entry>> = {
+  coordinator: { command: PYTHON, args: ["-m", "odd_claude.cli.coordinator"] },
+  setup: { command: PYTHON, args: ["-m", "odd_claude.cli.setup"] },
+  status: { command: PYTHON, args: ["-m", "odd_claude.cli.status"] },
   "review-mode": { command: PYTHON, args: ["-m", "odd_claude.cli.review_mode"] },
   "hook-runner": { command: PYTHON, args: ["-m", "odd_claude.hooks.run"] },
   stats: { command: PYTHON, args: ["-m", "odd_claude.cli.stats"] },
