@@ -5,8 +5,8 @@ import subprocess
 
 import pytest
 
-from installer.kit import make_home, make_source, put
-from odd_claude.installer.payload import VenvSpec, active_version, assert_version, compare_versions, list_versions, stage_payload
+from installer.kit import make_home, make_source, make_wheel, put
+from odd_claude.installer.payload import VenvSpec, active_version, venv_ready, assert_version, compare_versions, list_versions, stage_payload
 from odd_claude.installer.release import CHECKSUMS_ASSET, RELEASE_REPO, payload_asset, payload_top_dir, release_repo, release_tag, wheel_asset
 
 
@@ -17,7 +17,7 @@ def fake_run(calls):
         calls.append(list(cmd))
         if cmd[1] == "build":
             out = cmd[cmd.index("--out-dir") + 1]
-            open(os.path.join(out, "odd_claude-1.0.0-py3-none-any.whl"), "wb").close()
+            open(os.path.join(out, "odd_claude-1.0.0-py3-none-any.whl"), "wb").write(b"built")
         elif cmd[1] == "venv":
             os.makedirs(os.path.join(cmd[-1], "bin"))
             open(os.path.join(cmd[-1], "bin", "python"), "wb").close()
@@ -65,14 +65,54 @@ def test_venv_is_built_from_the_source_wheel_with_uv_and_current_points_at_the_v
 
 def test_a_prebuilt_wheel_skips_the_build_and_an_up_to_date_venv_is_not_rebuilt(tmp_path):
     src, paths, calls = make_source(tmp_path), make_home(tmp_path).paths, []
-    spec = VenvSpec(wheel="/rel/odd_claude-1.0.0-py3-none-any.whl", run=fake_run(calls))
+    spec = VenvSpec(wheel=make_wheel(tmp_path), run=fake_run(calls))
     stage_payload(src, paths, "1.0.0", spec)
     assert [c[1] for c in calls] == ["venv", "pip"]
     r = stage_payload(src, paths, "1.0.0", spec)
-    assert (r.changed, r.venv_built, len(calls)) == (False, False, 2), "venv and payload unchanged: idempotent"
+    assert (r.changed, r.venv_built, len(calls)) == (False, False, 2), "venv, wheel and payload unchanged: idempotent"
     put(src, "support/memory.md", "changed\n")
     r = stage_payload(src, paths, "1.0.0", spec)
-    assert (r.changed, r.venv_built, len(calls)) == (True, True, 4), "a changed payload replaces the version dir, so the venv is rebuilt"
+    assert (r.changed, r.venv_built, len(calls)) == (True, False, 2), "same wheel: the venv is carried across the payload swap"
+    assert venv_ready(r.version_dir)
+
+
+def test_changed_wheel_same_payload_rebuilds_venv(tmp_path):
+    src, paths, calls = make_source(tmp_path), make_home(tmp_path).paths, []
+    stage_payload(src, paths, "1.0.0", VenvSpec(wheel=make_wheel(tmp_path, b"wheel-1"), run=fake_run(calls)))
+    r = stage_payload(src, paths, "1.0.0", VenvSpec(wheel=make_wheel(tmp_path, b"wheel-2"), run=fake_run(calls)))
+    assert (r.changed, r.venv_built) == (True, True)
+    assert [c[1] for c in calls] == ["venv", "pip", "venv", "pip"]
+    assert venv_ready(r.version_dir) and active_version(paths) == "1.0.0"
+
+
+def test_restage_active_version_keeps_working_venv_on_failure(tmp_path):
+    src, paths = make_source(tmp_path), make_home(tmp_path).paths
+    stage_payload(src, paths, "1.0.0", VenvSpec(wheel=make_wheel(tmp_path, b"wheel-1"), run=fake_run([])))
+    put(src, "support/memory.md", "new payload\n")
+
+    def boom(cmd):
+        if cmd[1] == "pip":
+            raise RuntimeError("uv pip failed")
+        fake_run([])(cmd)
+
+    with pytest.raises(RuntimeError, match="uv pip failed"):
+        stage_payload(src, paths, "1.0.0", VenvSpec(wheel=make_wheel(tmp_path, b"wheel-2"), run=boom))
+    assert active_version(paths) == "1.0.0"
+    assert venv_ready(os.path.join(paths.versions_dir, "1.0.0")), "the previous venv is back"
+    assert open(os.path.join(paths.versions_dir, "1.0.0/support/memory.md")).read() == "memory doc\n", "the previous payload is intact"
+    assert sorted(os.listdir(paths.versions_dir)) == ["1.0.0"], "no temp leftovers"
+    r = stage_payload(src, paths, "1.0.0", VenvSpec(wheel=make_wheel(tmp_path, b"wheel-2"), run=fake_run([])))
+    assert (r.changed, r.venv_built) == (True, True), "a retry still sees the old wheel stamp and rebuilds"
+
+
+def test_restage_without_spec_does_not_drop_venv(tmp_path):
+    src, paths = make_source(tmp_path), make_home(tmp_path).paths
+    stage_payload(src, paths, "1.0.0", VenvSpec(wheel=make_wheel(tmp_path), run=fake_run([])))
+    put(src, "support/memory.md", "new payload\n")
+    r = stage_payload(src, paths, "1.0.0")
+    assert r.changed is True
+    assert venv_ready(os.path.join(paths.current_link)), "current still has its venv"
+    assert open(os.path.join(paths.current_link, "support/memory.md")).read() == "new payload\n"
 
 
 def test_a_failing_uv_leaves_no_venv_and_does_not_switch_current(tmp_path):
@@ -84,10 +124,10 @@ def test_a_failing_uv_leaves_no_venv_and_does_not_switch_current(tmp_path):
         fake_run([])(cmd)
 
     with pytest.raises(RuntimeError, match="uv pip failed"):
-        stage_payload(src, paths, "1.0.0", VenvSpec(wheel="/w.whl", run=boom))
+        stage_payload(src, paths, "1.0.0", VenvSpec(wheel=make_wheel(tmp_path), run=boom))
     assert active_version(paths) is None
     assert not os.path.exists(os.path.join(paths.versions_dir, "1.0.0", "venv"))
-    stage_payload(src, paths, "1.0.0", VenvSpec(wheel="/w.whl", run=fake_run([])))
+    stage_payload(src, paths, "1.0.0", VenvSpec(wheel=make_wheel(tmp_path), run=fake_run([])))
     assert active_version(paths) == "1.0.0", "a retry finds the venv missing and builds it"
     assert list_versions(paths) == ["1.0.0"]
 

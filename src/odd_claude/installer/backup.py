@@ -38,6 +38,12 @@ def _new_backup_dir(backups_dir: str) -> str:
         i += 1
 
 
+def _copy(src: str, dest: str) -> None:
+    """v9 `copyFileSync` keeps the source mode (also onto an existing destination)."""
+    shutil.copyfile(src, dest)
+    shutil.copymode(src, dest)
+
+
 def _is_file(p: str) -> bool:
     try:
         return stat.S_ISREG(os.lstat(p).st_mode)
@@ -55,7 +61,7 @@ def backup_files(paths: InstallPaths, abs_paths: Sequence[str]) -> str | None:
     for a, r in existing:
         dest = os.path.join(d, r)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        shutil.copyfile(a, dest)
+        _copy(a, dest)
     return d
 
 
@@ -84,7 +90,7 @@ def restore_backup(paths: InstallPaths, id: str) -> list[str]:
     for rel in info.files:
         dest = os.path.join(paths.claude_dir, rel)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        shutil.copyfile(os.path.join(info.dir, rel), dest)
+        _copy(os.path.join(info.dir, rel), dest)
     manifest = read_manifest(paths.manifest_path)
     tracked = [r for r in info.files if r in manifest["files"]] if manifest else []
     if manifest and tracked:

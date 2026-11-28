@@ -15,6 +15,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from ..lib.js import js_stringify
+from ..lib.state import atomic_write_file
 from .manifest import sha256
 from .paths import InstallPaths
 from .placeholders import resolve_placeholders
@@ -24,6 +25,8 @@ PAYLOAD_ITEMS = ("agents", "workflows", "skills", "claude-md", "rules", "output-
 #: Payload dirs whose text is read straight from `current` by the model, so placeholders are resolved when staging.
 _RESOLVED_AT_STAGE = {"support"}
 VENV_DIR = "venv"
+#: sha256 of the wheel installed in the venv, kept beside it (not part of the payload tree).
+WHEEL_STAMP = ".wheel-sha256"
 
 
 @dataclass
@@ -146,7 +149,7 @@ def payload_would_change(source_root: str, paths: InstallPaths, version: str) ->
     """True when staging `version` from `source_root` would write something (absent or different content)."""
     assert_version(version)
     d = os.path.join(paths.versions_dir, version)
-    return not os.path.exists(d) or not same_tree(collect_payload(source_root, paths), read_tree(d, skip=(VENV_DIR,)))
+    return not os.path.exists(d) or not same_tree(collect_payload(source_root, paths), read_tree(d, skip=(VENV_DIR, WHEEL_STAMP)))
 
 
 def switch_current(paths: InstallPaths, version: str) -> None:
@@ -200,62 +203,111 @@ def venv_ready(version_dir: str) -> bool:
     return os.path.exists(os.path.join(version_dir, VENV_DIR, "bin", "python"))
 
 
-def install_venv(version_dir: str, spec: VenvSpec) -> None:
-    """Creates `<version_dir>/venv` with `uv venv` and installs the wheel. A half-made venv is replaced."""
-    if not spec.wheel and not spec.wheel_source:
-        raise ValueError("a venv needs a wheel or a wheel source")
-    venv = os.path.join(version_dir, VENV_DIR)
-    rm_rf(venv)
-    scratch = tempfile.mkdtemp(prefix="odd-wheel-")
+def _wheel_sha(wheel: str) -> str:
+    with open(wheel, "rb") as f:
+        return sha256(f.read())
+
+
+def _recorded_wheel(version_dir: str) -> str | None:
     try:
-        wheel = spec.wheel or build_wheel(spec.wheel_source, scratch, spec.run)  # type: ignore[arg-type]
+        with open(os.path.join(version_dir, WHEEL_STAMP), encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def _replace_venv(paths: InstallPaths, version_dir: str, wheel: str, spec: VenvSpec) -> None:
+    """Builds `<version_dir>/venv` (uv venv + wheel install) at its final path, since a venv is not relocatable. The previous venv is moved
+    aside first and put back if anything fails, so a failed rebuild never leaves the version without its working venv."""
+    venv = os.path.join(version_dir, VENV_DIR)
+    aside = None
+    if os.path.lexists(venv):
+        aside = _tmp_name(paths.versions_dir, f"{os.path.basename(version_dir)}-venv-old")
+        os.rename(venv, aside)
+    try:
         spec.run(["uv", "venv", "--python", spec.python or f"{sys.version_info.major}.{sys.version_info.minor}", venv])
         spec.run(["uv", "pip", "install", "--python", os.path.join(venv, "bin", "python"), wheel])
+        atomic_write_file(os.path.join(version_dir, WHEEL_STAMP), _wheel_sha(wheel) + "\n", 0o644)
     except BaseException:
         rm_rf(venv)
+        if aside:
+            os.rename(aside, venv)
         raise
-    finally:
-        shutil.rmtree(scratch, ignore_errors=True)
+    if aside:
+        rm_rf(aside)
 
 
 @dataclass
 class StageResult:
     version_dir: str
+    #: The payload files were (re)written or the venv was rebuilt for a different wheel.
     changed: bool
     venv_built: bool = False
 
 
+def _swap_payload(paths: InstallPaths, version_dir: str, version: str, tree: PayloadTree) -> None:
+    """Writes `tree` beside the target and renames it in; an existing version keeps its venv and wheel stamp (moved across, same final path)."""
+    os.makedirs(paths.versions_dir, exist_ok=True)
+    tmp = _tmp_name(paths.versions_dir, version)
+    old = None
+    carried: list[str] = []
+    try:
+        for rel, f in tree.items():
+            dest = os.path.join(tmp, *rel.split("/"))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "wb") as fh:
+                fh.write(f.data)
+            os.chmod(dest, f.mode or 0o644)
+        if os.path.exists(version_dir):
+            for name in (VENV_DIR, WHEEL_STAMP):
+                if os.path.lexists(os.path.join(version_dir, name)):
+                    os.rename(os.path.join(version_dir, name), os.path.join(tmp, name))
+                    carried.append(name)
+            old = _tmp_name(paths.versions_dir, f"{version}-old")
+            os.rename(version_dir, old)
+        os.rename(tmp, version_dir)
+    except BaseException:
+        if old and not os.path.exists(version_dir):
+            os.rename(old, version_dir)
+            old = None
+        for name in carried:  # still in tmp: put the venv back where it was
+            if os.path.lexists(os.path.join(tmp, name)):
+                os.rename(os.path.join(tmp, name), os.path.join(version_dir, name))
+        raise
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if old:
+        shutil.rmtree(old, ignore_errors=True)
+
+
 def stage_payload(source_root: str, paths: InstallPaths, version: str, venv: VenvSpec | None = None) -> StageResult:
-    """Stages the payload as versions/<version> (idempotent), builds its venv when `venv` is given and missing, and makes it current. Older versions are kept."""
+    """Stages the payload as versions/<version> (idempotent) and makes it current. Older versions are kept.
+    With `venv`, the version also gets its venv, rebuilt when it is missing or the recorded wheel sha256 differs from the new wheel (a code-only change).
+    Without `venv` an existing venv is left alone. A failed venv build leaves the previous venv and payload of an existing version intact."""
     assert_version(version)
     tree = collect_payload(source_root, paths)
     version_dir = os.path.join(paths.versions_dir, version)
-    changed = not os.path.exists(version_dir) or not same_tree(tree, read_tree(version_dir, skip=(VENV_DIR,)))
-    if changed:
-        os.makedirs(paths.versions_dir, exist_ok=True)
-        tmp = _tmp_name(paths.versions_dir, version)
-        try:
-            for rel, f in tree.items():
-                dest = os.path.join(tmp, *rel.split("/"))
-                os.makedirs(os.path.dirname(dest), exist_ok=True)
-                with open(dest, "wb") as fh:
-                    fh.write(f.data)
-                os.chmod(dest, f.mode or 0o644)
-            if os.path.exists(version_dir):
-                old = _tmp_name(paths.versions_dir, f"{version}-old")
-                os.rename(version_dir, old)
-                os.rename(tmp, version_dir)
-                shutil.rmtree(old, ignore_errors=True)
-            else:
-                os.rename(tmp, version_dir)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
-    built = False
-    if venv is not None and (changed or not venv_ready(version_dir)):
-        install_venv(version_dir, venv)
-        built = True
+    scratch = tempfile.mkdtemp(prefix="odd-wheel-") if venv else None
+    try:
+        wheel = None
+        if venv:
+            if not venv.wheel and not venv.wheel_source:
+                raise ValueError("a venv needs a wheel or a wheel source")
+            wheel = venv.wheel or build_wheel(venv.wheel_source, scratch, venv.run)  # type: ignore[arg-type]
+        existed = os.path.exists(version_dir)
+        payload_changed = not existed or not same_tree(tree, read_tree(version_dir, skip=(VENV_DIR, WHEEL_STAMP)))
+        build = bool(venv) and (not venv_ready(version_dir) or _recorded_wheel(version_dir) != _wheel_sha(wheel))  # type: ignore[arg-type]
+        if build and existed:
+            _replace_venv(paths, version_dir, wheel, venv)  # type: ignore[arg-type]
+        if payload_changed:
+            _swap_payload(paths, version_dir, version, tree)
+        if build and not existed:
+            _replace_venv(paths, version_dir, wheel, venv)  # type: ignore[arg-type]
+    finally:
+        if scratch:
+            shutil.rmtree(scratch, ignore_errors=True)
     switch_current(paths, version)
-    return StageResult(version_dir, changed, built)
+    return StageResult(version_dir, payload_changed or build, build)
 
 
 def list_versions(paths: InstallPaths) -> list[str]:

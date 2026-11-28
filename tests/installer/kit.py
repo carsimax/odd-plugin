@@ -45,3 +45,10 @@ def make_source(base) -> str:
 def make_home(base) -> SimpleNamespace:
     home = tempfile.mkdtemp(prefix="odd-home-", dir=str(base))
     return SimpleNamespace(home=home, paths=resolve_install_paths({}, home))
+
+
+def make_wheel(base, content: bytes = b"wheel-1") -> str:
+    """A stand-in release wheel file (the fake uv never reads it); its bytes decide the recorded sha256."""
+    d = tempfile.mkdtemp(prefix="odd-whl-", dir=str(base))
+    put(d, "odd_claude-1.0.0-py3-none-any.whl", content)
+    return os.path.join(d, "odd_claude-1.0.0-py3-none-any.whl")

@@ -315,3 +315,18 @@ def test_workflows_a_payload_change_updates_a_user_edit_conflicts_and_is_kept(tm
     assert next(a for a in plan.actions if a.rel == "workflows/odd-4r-review.js").action == "conflict"
     apply_install_files(h.paths, plan)
     assert read(target) == "// v2\n// user edit\n"
+
+
+def test_backup_and_restore_keep_file_mode(tmp_path):
+    from odd_claude.installer.backup import backup_files, restore_backup
+
+    paths = make_home(tmp_path).paths
+    md = os.path.join(paths.claude_dir, "CLAUDE.md")
+    put(paths.claude_dir, "CLAUDE.md", "secret\n", 0o600)
+    d = backup_files(paths, [md])
+    assert os.stat(os.path.join(d, "CLAUDE.md")).st_mode & 0o777 == 0o600
+    os.chmod(md, 0o644)
+    Path(md).write_text("edited\n")
+    restore_backup(paths, os.path.basename(d))
+    assert read(md) == "secret\n"
+    assert os.stat(md).st_mode & 0o777 == 0o600
