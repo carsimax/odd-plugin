@@ -4,9 +4,12 @@ import os
 
 import pytest
 
+from lib.v9_oracle import DIST, v9
 from odd_claude.review.lineage import find_lineage, has_role, lenses_pending, read_raw_state
 from odd_claude.review.state import burn, start
 from odd_claude.review.store import create_state, store_root_for, update_state
+
+V9_AVAILABLE = (DIST / "review" / "lineage.js").exists()
 
 
 def rec(lenses, results):
@@ -116,3 +119,39 @@ def test_find_lineage_honors_limit_and_max_scan(tmp_path):
     t = "sha256:" + "1" * 64
     assert find_lineage(cd, t, "workspace", {"limit": 1})["live"]["lineage_id"] == "review-0000000000000001"
     assert find_lineage(cd, t, "workspace", {"maxScan": 0}) == {}
+
+
+def test_find_lineage_skips_a_lineage_whose_state_appears_between_the_read_and_the_raw_look(tmp_path, monkeypatch):
+    """Consent race (6 clients, one creator): state file absent at read_state, present right after. Must not be `unreadable`."""
+    from odd_claude.review import lineage as mod
+
+    cd = str(tmp_path)
+    create_state(cd, low(1)["record"])
+    os.unlink(state_path(cd, 1))  # directory exists, state not yet renamed in
+    real_read = mod.read_state
+
+    def read_then_appear(c, lin):
+        try:
+            return real_read(c, lin)
+        finally:
+            create_state_file()
+
+    def create_state_file():
+        with open(state_path(cd, 1), "w") as f:
+            json.dump(low(1)["record"], f)
+
+    monkeypatch.setattr(mod, "read_state", read_then_appear)
+    assert "unreadable" not in find_lineage(cd, low(1)["record"]["target_identity"], "workspace")
+
+
+def test_find_lineage_claims_nothing_for_a_lineage_left_without_state_by_a_crash(tmp_path):
+    """kill -9 mid-create: no review-state.json, at most a stray .atomic-* temp holding the record. Matches v9."""
+    cd = str(tmp_path)
+    create_state(cd, low(1)["record"])
+    os.unlink(state_path(cd, 1))
+    with open(os.path.join(store_root_for(cd), "review-0000000000000001", ".atomic-1-ab"), "w") as f:
+        json.dump(low(1)["record"], f)
+    target = low(1)["record"]["target_identity"]
+    assert find_lineage(cd, target, "workspace") == {}
+    if V9_AVAILABLE:
+        assert v9("review/lineage", "findLineage", cd, target, "workspace") == {}

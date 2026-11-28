@@ -7,7 +7,7 @@ from typing import Any
 
 from ..lib.js import js_json_loads
 from .state import StateRecord
-from .store import list_lineages, read_state, store_root_for
+from .store import StoreNotFoundError, list_lineages, read_state, store_root_for
 
 MAX_RAW_STATE_BYTES = 1 << 20
 
@@ -73,6 +73,8 @@ def find_lineage(common_dir: str, target_identity: str, projection: str, options
     for lineage in list_lineages(common_dir, opts.get("limit"), opts.get("maxScan"))["lineages"]:
         try:
             rec = read_state(common_dir, lineage)
+        except StoreNotFoundError:
+            continue  # a creator holds the lock between mkdir and rename: nothing to claim yet; the locked re-check in start sees it
         except Exception:  # noqa: BLE001 - any unreadable lineage
             if _raw_target_matches(common_dir, lineage, target_identity, projection):
                 found.setdefault("unreadable", lineage)

@@ -32,8 +32,8 @@ Phase 1 deliverable (`docs/roadmap-v10-python.md`, section 6). One row per `*.sp
 | `src/conformance/tools-guidance.spec.ts` | port | payload text check over rules and agents Markdown; language-agnostic, keep as-is | 8 |
 | `src/conformance/verify-sensitive.spec.ts` | port | payload text check over verifier text; language-agnostic, keep as-is | 8 |
 | `src/conformance/workflow-4r-review.spec.ts` | port | payload text check over the review workflow skill; language-agnostic, keep as-is | 8 |
-| `src/hooks/lazy-load.spec.ts` | drop | asserts TS module loading through an `--import` probe (lines 34 and 77); Python has no equivalent; hook behavior is covered by contract/run.spec.ts and contract/stop.spec.ts | - |
-| `src/hooks/lazy.spec.ts` | drop | pins the TS lazy registry and its eager twin (`runHookLazy` vs `runHook`); Python has one dispatcher; fail-safe behavior is covered by contract/run.spec.ts | - |
+| `src/hooks/lazy-load.spec.ts` | port | ported in Phase 4 with `src/odd_claude/hooks/lazy.py` | 4 |
+| `src/hooks/lazy.spec.ts` | port | ported in Phase 4 with `src/odd_claude/hooks/lazy.py` | 4 |
 | `src/hooks/lifecycle.spec.ts` | port | SessionStart, UserPromptSubmit, Stop, SessionEnd and StopFailure handler effects on scratch, status and title | 4 |
 | `src/hooks/post-tool-use.spec.ts` | port | in-process exploration counter and notice logic; CLI and parallel cases moved to contract/post-tool-use.spec.ts | 4 |
 | `src/hooks/run.spec.ts` | port | in-process dispatch, fail-safe and hooks.json registration; spawn cases moved to contract/run.spec.ts | 4 |
