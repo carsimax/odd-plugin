@@ -17,7 +17,7 @@ from odd_claude.review.start import start_review
 from odd_claude.review.status import review_status
 from odd_claude.review.store import store_root_for
 
-from hooks.hookkit import SILENT, git, hook, pair
+from hooks.hookkit import SILENT, git, hook, log_text, pair
 from hooks.stopkit import PKG_DEP, Fx, idle_status
 
 
@@ -184,3 +184,9 @@ def test_the_reminder_names_claude_plugin_root_when_the_hook_environment_sets_it
     reason = json.loads(fx.stop("s-root", env={"CLAUDE_PLUGIN_ROOT": "/opt/odd root"}).stdout)["reason"]
     assert "node '/opt/odd root/dist/cli/review-mode.js' disable" in reason
     assert "<plugin>" not in reason
+
+
+def test_rdd_on_a_cwd_without_a_session_id_is_silent_and_logs_nothing(fx):
+    fx.on()
+    assert pair(hook("Stop", {"cwd": str(fx.repo), "stop_hook_active": False}, fx.data, env={"CLAUDE_PLUGIN_ROOT": None})) == SILENT
+    assert "Stop settle" not in log_text(fx.data)
