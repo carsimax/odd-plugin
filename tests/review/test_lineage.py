@@ -116,3 +116,26 @@ def test_find_lineage_honors_limit_and_max_scan(tmp_path):
     t = "sha256:" + "1" * 64
     assert find_lineage(cd, t, "workspace", {"limit": 1})["live"]["lineage_id"] == "review-0000000000000001"
     assert find_lineage(cd, t, "workspace", {"maxScan": 0}) == {}
+
+
+def test_find_lineage_skips_a_lineage_whose_state_appears_between_the_read_and_the_raw_look(tmp_path, monkeypatch):
+    """Consent race (6 clients, one creator): state file absent at read_state, present right after. Must not be `unreadable`."""
+    from odd_claude.review import lineage as mod
+
+    cd = str(tmp_path)
+    create_state(cd, low(1)["record"])
+    os.unlink(state_path(cd, 1))  # directory exists, state not yet renamed in
+    real_read = mod.read_state
+
+    def read_then_appear(c, lin):
+        try:
+            return real_read(c, lin)
+        finally:
+            create_state_file()
+
+    def create_state_file():
+        with open(state_path(cd, 1), "w") as f:
+            json.dump(low(1)["record"], f)
+
+    monkeypatch.setattr(mod, "read_state", read_then_appear)
+    assert "unreadable" not in find_lineage(cd, low(1)["record"]["target_identity"], "workspace")
