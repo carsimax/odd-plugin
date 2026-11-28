@@ -125,3 +125,54 @@ def test_the_usage_and_the_existing_status_command_are_unchanged_by_the_installe
     assert usage == "usage: odd-claude <command> [args...]\ncommands: " + ", ".join(COMMANDS_ORDER) + "\nhook <Event> runs a hook; mcp review serves the review MCP server (stdio).\n"
     assert not any(verb in usage.split("commands: ")[1].split("\n")[0].split(", ") for verb in INSTALLER_VERBS)
     assert py(["status"], tmp_path).stdout == py([], tmp_path, module="odd_claude.cli.status").stdout
+
+
+# ---------------------------------------------------------------- no arguments: the interactive installer (Phase 7)
+
+
+def test_no_arguments_on_a_terminal_start_the_tui_and_flags_without_a_command_do_too(monkeypatch):
+    seen = []
+    monkeypatch.setattr("odd_claude.tui.main.main", lambda argv=None: seen.append(argv) or 5)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
+    for argv in ([], ["--source", "/x"]):
+        monkeypatch.setattr(sys, "argv", ["odd-claude", *argv])
+        assert entry.main() == 5
+    assert seen == [[], ["--source", "/x"]]
+    for argv in (["--help"], ["help"], ["-h"]):
+        monkeypatch.setattr(sys, "argv", ["odd-claude", *argv])
+        assert entry.main() == 0
+    assert seen == [[], ["--source", "/x"]], "help keeps printing the usage"
+
+
+def test_no_arguments_start_the_tui_in_a_sandbox_home_and_quit_exits_0(tmp_path):
+    """Runs the real entrypoint on a pseudo-terminal; PATH holds nothing, so no real claude, gh, uv, brew or npm can run; HOME and the Claude and odd dirs are under tmp_path."""
+    import os
+    import pty
+    import select
+    import time
+
+    home, empty_bin = tmp_path / "home", tmp_path / "bin"
+    empty_bin.mkdir()
+    env = {"PATH": str(empty_bin), "HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude"), "ODD_CLAUDE_HOME": str(home / ".odd-claude"), "PYTHONPATH": str(SRC), "TERM": "xterm-256color", "COLUMNS": "100", "LINES": "30"}
+    master, slave = pty.openpty()
+    proc = subprocess.Popen([sys.executable, "-m", "odd_claude.cli.main"], stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
+    os.close(slave)
+    out, sent, deadline = b"", False, time.monotonic() + 60
+    try:
+        while proc.poll() is None and time.monotonic() < deadline:
+            if select.select([master], [], [], 0.1)[0]:
+                try:
+                    out += os.read(master, 65536)
+                except OSError:
+                    break
+            if not sent and b"Quit" in out:
+                os.write(master, b"q")
+                sent = True
+        assert proc.wait(timeout=10) == 0, out.decode("utf-8", "replace")
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+        os.close(master)
+    assert sent and b"odd-claude" in out and b"Install" in out
+    assert not (home / ".claude").exists() and not (home / ".odd-claude").exists(), "opening and quitting the menu writes nothing"
