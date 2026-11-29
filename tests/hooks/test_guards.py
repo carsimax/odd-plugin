@@ -85,7 +85,7 @@ def test_project_config_can_only_tighten_global_and_invalid_json_fails_safe(tmp_
     (p / "runtime-guardrails.json").write_text("{ nope")
     assert decision(tmp_path, env, "Bash", {"command": "git push"})[0] == "ask"
     (p / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": "true", "guardedCommands": {}}))
-    assert decision(tmp_path, env, "Bash", {"command": "npm publish"})[0] == "ask"  # not autonomous: "true" is not the literal true
+    assert decision(tmp_path, env, "Bash", {"command": "npm publish"})[0] == "deny"  # "true" is not the literal true, so the project turns autonomy off, but the global npmPublish block survives
 
 
 @pytest.mark.parametrize(

@@ -193,9 +193,14 @@ def test_project_config_can_only_tighten_the_global_config(homes):
     _, project, env, g, p = homes
     write(g, {"autonomousMode": True, "guardedCommands": {"gitPush": "allow", "npmPublish": "confirm"}})
     write(p, {"autonomousMode": True, "guardedCommands": {"gitPush": "confirm", "npmPublish": "allow"}})
-    assert load_runtime_guardrails_config(str(project), env) == Config(True, {"gitPush": "confirm", "npmPublish": "confirm"})
+    # every guarded key is resolved on the global side, so keys neither file names keep their default
+    assert load_runtime_guardrails_config(str(project), env) == Config(
+        True, {"gitPush": "confirm", "npmPublish": "confirm", "gitRebase": "confirm", "gitBranchDeleteForce": "confirm"}
+    )
     write(p, {"autonomousMode": False, "guardedCommands": {"gitRebase": "allow"}})
-    assert load_runtime_guardrails_config(str(project), env) == Config(False, {"gitPush": "allow", "npmPublish": "confirm", "gitRebase": "confirm"})
+    assert load_runtime_guardrails_config(str(project), env) == Config(
+        False, {"gitPush": "allow", "npmPublish": "confirm", "gitRebase": "confirm", "gitBranchDeleteForce": "confirm"}
+    )
 
 
 @pytest.mark.parametrize(
@@ -235,13 +240,60 @@ def test_project_autonomous_true_keeps_global_autonomy_but_cannot_loosen_default
     assert classify_guarded_command("git push", config) == "allow"
 
 
+def test_project_config_turning_autonomy_off_keeps_an_explicit_global_block(homes):
+    _, project, env, g, p = homes
+    write(g, {"autonomousMode": True, "guardedCommands": {"gitPush": "block"}})
+    write(p, {})
+    assert classify_guarded_command("git push", load_runtime_guardrails_config(str(project), env)) == "block"
+
+
+def test_project_config_turning_autonomy_off_keeps_a_default_global_block(homes):
+    _, project, env, g, p = homes
+    write(g, {"autonomousMode": True})
+    write(p, {})
+    assert classify_guarded_command("npm publish", load_runtime_guardrails_config(str(project), env)) == "block"
+
+
+def test_explicit_block_is_honoured_outside_autonomous_mode():
+    assert classify_guarded_command("git push", Config(False, {"gitPush": "block"})) == "block"
+
+
+def test_a_project_config_is_never_less_strict_than_the_global_one_alone(homes):
+    import random
+
+    _, project, env, g, p = homes
+    rng = random.Random(6)
+    commands = {"gitPush": "git push", "gitRebase": "git rebase main", "gitBranchDeleteForce": "git branch -D x", "npmPublish": "npm publish"}
+    rank = ["allow", "confirm", "block"].index
+
+    def draw():
+        cfg = {}
+        if (auto := rng.choice([True, False, None])) is not None:
+            cfg["autonomousMode"] = auto
+        cmds = {k: v for k in commands if (v := rng.choice(["allow", "confirm", "block", None]))}
+        return {**cfg, "guardedCommands": cmds}
+
+    for _ in range(500):
+        gc, pc = draw(), draw()
+        write(g, gc)
+        alone = load_runtime_guardrails_config(str(project), env)
+        write(p, pc)
+        both = load_runtime_guardrails_config(str(project), env)
+        p.unlink()
+        for command in commands.values():
+            a, b = classify_guarded_command(command, alone), classify_guarded_command(command, both)
+            assert rank(b) >= rank(a), (gc, pc, command, a, b)
+
+
 def test_project_config_without_autonomous_mode_turns_global_autonomy_off(homes):
     _, project, env, g, p = homes
     write(g, {"autonomousMode": True})
     write(p, {})
     config = load_runtime_guardrails_config(str(project), env)
     assert config.autonomous_mode is False
-    assert classify_guarded_command("git push", config) == "confirm"
+    # the global side's own default (gitPush allow) is kept: the project never loosens, and an empty project does not tighten either
+    assert classify_guarded_command("git push", config) == "allow"
+    assert classify_guarded_command("git rebase main", config) == "confirm"
 
 
 @pytest.mark.parametrize("content", ["{ not valid json }", [1, 2, 3], "null"])

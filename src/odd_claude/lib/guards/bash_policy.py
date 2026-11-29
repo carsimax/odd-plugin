@@ -2,7 +2,7 @@
 AUTONOMOUS_DEFAULT_ACTIONS, evaluateGuardedCommand and loadRuntimeGuardrailsConfig).
 
 Order, never changed by configuration: hard denies block; then an explicit configured block; then recognized data loss asks; then the
-guarded keys. Autonomous mode off: every guarded key asks unless configured `allow`. Autonomous mode on (config `autonomousMode: true`
+guarded keys. Autonomous mode off: every guarded key asks unless configured `allow` or `block`. Autonomous mode on (config `autonomousMode: true`
 literal, or env ODD_CLAUDE_AUTONOMOUS_MODE=1): the configured action, else the autonomous default.
 
 Not ported (Pi-only): the `piRemove` key, the per-push "always allow" variants and the YOLO waivers. JS `$` end anchors are spelled `\\Z`."""
@@ -112,8 +112,8 @@ def load_runtime_guardrails_config(cwd: str | None, env: Mapping[str, str | None
             auto = merged.autonomous_mode and parsed.autonomous_mode
             rank = GUARD_ACTIONS.index
             actions = {}
-            for key in {*merged.guarded_commands, *parsed.guarded_commands}:
-                mine = merged.guarded_commands.get(key) or (AUTONOMOUS_DEFAULT_ACTIONS[key] if auto else CONFIRM)
+            for key in GUARDED_KEY_PATTERNS:  # every key, so the global side's own defaults (npmPublish block) survive
+                mine = merged.guarded_commands.get(key) or (AUTONOMOUS_DEFAULT_ACTIONS[key] if merged.autonomous_mode else CONFIRM)
                 theirs = parsed.guarded_commands.get(key)
                 actions[key] = max(mine, theirs, key=rank) if theirs else mine
             merged = Config(auto, actions)
@@ -137,7 +137,8 @@ def _collect_matches(command: str, config: Config) -> list[Match]:
             if config.autonomous_mode:
                 action = configured or AUTONOMOUS_DEFAULT_ACTIONS[key]
             else:
-                action = ALLOW if configured == ALLOW else CONFIRM
+                # Deviation from upstream: an explicit block survives outside autonomous mode, so a project turning autonomy off cannot soften it.
+                action = configured if configured in (ALLOW, BLOCK) else CONFIRM
             matches.append(Match(key, action, m.start() + m.group(0).rfind(m.group(1))))
     return sorted(matches, key=lambda x: x.trigger_index)
 
