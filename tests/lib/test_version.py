@@ -29,3 +29,11 @@ def test_plugin_version_reads_the_pyproject_of_the_given_root(tmp_path):
 def test_a_root_without_pyproject_fails():
     with pytest.raises(OSError):
         plugin_version("/nonexistent-odd-root")
+
+
+def test_version_is_10_0_0_and_orders_above_the_last_ts_release():
+    from odd_claude.installer.payload import compare_versions
+
+    assert plugin_version() == "10.0.0"
+    assert compare_versions(plugin_version(), "9.2.0") == 1
+    assert compare_versions("9.2.0", plugin_version()) == -1

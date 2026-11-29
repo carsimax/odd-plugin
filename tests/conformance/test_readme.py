@@ -1,0 +1,42 @@
+"""S7/S8: the READMEs describe v10 (heading, real subcommands, no node/npm instructions)."""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ROOT_README = ROOT / "README.md"
+PLUGIN_README = ROOT / "plugins" / "odd-claude" / "README.md"
+# The S8 sections, identified by heading (level-2 sections run to the next level-2 heading).
+S8_SECTIONS = {
+    ROOT_README: ["Quick path"],
+    PLUGIN_README: ["Requirements", "Install", "Installer", "Receipt-driven review (RDD)", "Commands", "Development"],
+}
+
+
+def section(text: str, heading: str) -> str:
+    m = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    assert m, f"missing section {heading}"
+    return m.group(1)
+
+
+def help_subcommands() -> set[str]:
+    out = subprocess.run([str(Path(sys.executable).parent / "odd-claude"), "--help"], capture_output=True, text=True, check=True, cwd=ROOT).stdout
+    line = next(l for l in out.splitlines() if l.startswith("commands:"))
+    return {w.strip() for w in line.removeprefix("commands:").split(",")}
+
+
+def test_whats_new_10_0_0():
+    assert re.search(r"^## What's new in 10\.0\.0$", PLUGIN_README.read_text(encoding="utf-8"), re.M)
+
+
+def test_readme_commands_exist():
+    known = help_subcommands()
+    assert {"install", "update", "rollback", "uninstall", "reapply", "models", "backups", "mcp", "review-mode"} <= known
+    for path, headings in S8_SECTIONS.items():
+        text = path.read_text(encoding="utf-8")
+        for heading in headings:
+            body = section(text, heading)
+            for word in re.findall(r"odd-claude ([a-z][a-z-]*)", body):
+                assert word in known, f"{path.name} / {heading}: `odd-claude {word}` is not a subcommand"
+            assert not re.search(r"\bnode |\bnpm ", body), f"{path.name} / {heading}: node/npm instruction"

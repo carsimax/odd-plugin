@@ -1,26 +1,28 @@
 # odd-claude
 
-odd-claude ports the ODD harness to Claude Code. It installs globally (`~/.claude` + `~/.odd-claude`) with a TUI and scripts; it is no longer a Claude Code plugin.
+odd-claude ports the ODD harness to Claude Code. It installs globally (`~/.claude` + `~/.odd-claude`) with a Python (uv) installer and a Textual TUI; it is no longer a Claude Code plugin.
 
 ## Quick path
 
-Requirements: Node >= 22, `gh` authenticated (the repository is private), `jq` (status line).
+Requirements: `uv`, Python 3.14, `gh` authenticated (the repository is private), `jq` (status line). No Node.
 
 ```
-gh api repos/carsimax/odd-plugin/contents/scripts/install.sh -H "Accept: application/vnd.github.raw" | sh
+gh api repos/carsimax/odd-plugin/contents/scripts/install-v10.sh -H "Accept: application/vnd.github.raw" | sh
 ```
 
 Pin a release: `... | sh -s -- --version <v>`. From a checkout:
 
 ```
-npm --prefix plugins/odd-claude/tui ci && npm --prefix plugins/odd-claude/tui run bundle && node plugins/odd-claude/tui/dist/odd-claude.mjs install --source plugins/odd-claude
+uv sync && uv run odd-claude install --source .
 ```
 
-| Goal | Command (`odd-claude.mjs` = the bundled TUI, run with `node`) |
+Run `odd-claude` with no arguments for the interactive installer (TUI).
+
+| Goal | Command |
 |---|---|
-| Update | `odd-claude.mjs update` |
-| Roll back | `odd-claude.mjs rollback [--to <version>]` |
-| Uninstall | `odd-claude.mjs uninstall [--purge]` |
+| Update | `odd-claude update` |
+| Roll back | `odd-claude rollback [--to <version>]` |
+| Uninstall | `odd-claude uninstall [--purge]` |
 
 ## Migrating from the plugin
 
