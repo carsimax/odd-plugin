@@ -251,7 +251,7 @@ Upgrade notes:
 
 - New: the `review` MCP server (`review_*` tools), the `review-mode.js` switch CLI, a `PreToolUse` hook on `Bash` in `hooks/hooks.json`.
 - Changed: the "no deny" rule now has a scoped exception: the RDD delivery gate and Stop settle reminder could block, and only with RDD on (user decision S3, 2026-11-19; the delivery gate only warns since 4.0.0). Everything else stays advisory.
-- Not in 2.0.0: recover, reclaim, quarantine and legacy maintenance of the review store, and a few other items (see the [roadmap](../../docs/roadmap.md)). Inter-session peer orchestrators (R07) shipped in 2.1.0: retired in 9.0.0, see [Cross-session messaging](#cross-session-messaging-native).
+- Not in 2.0.0: recover, reclaim, quarantine and legacy maintenance of the review store, and a few other items (see the [roadmap](roadmap.md)). Inter-session peer orchestrators (R07) shipped in 2.1.0: retired in 9.0.0, see [Cross-session messaging](#cross-session-messaging-native).
 - Version 2.0.0 is a major bump because a hook can now deny a command (with RDD on).
 
 ## Receipt-driven review (RDD)
@@ -336,7 +336,7 @@ Reviewers run as isolated `claude -p` children: `--print --output-format text --
 - **Accepted advisories.** An untracked `.git` file that redirects the repository can only be created by someone who can already write the clone's own override, so it is not defended against.
 - **Locks.** Takeover of a dead lock needs proof of death: the owner must be local and its pid dead. The owner records `host`, a stable random `machine` id (persisted at `${XDG_STATE_HOME:-~/.local/state}/odd-plugin/machine-id`) and a `boot` identity (Linux: boot_id plus pid namespace; macOS: `kern.bootsessionuuid`). It is local by id only when machine id AND boot identity exist on both sides and are equal, so a changed hostname (macOS network changes) no longer blocks it and a container or another host sharing the state directory never counts as local. In every other case (older record, missing id or boot, different ids) the hostname is compared as before, and a changed hostname there is never taken over (fail closed: remove `LOCK` by hand after checking the owner). Two machines with the same hostname sharing a store over a network filesystem remain a limit of the hostname rule. Likewise, a container that mounts the state directory AND has the same hostname as the host falls under the hostname rule (it is treated as local), as two NFS machines sharing a hostname do. A pid reused by another live process is never taken over. A complete claim-exclusivity guarantee needs a no-replace rename (`RENAME_EXCL`/`RENAME_NOREPLACE`), which the standard library does not expose; the claim protocol narrows the window but cannot close it. Dead `LOCK` directories are reclaimed on the next mutation, not by a read.
 - **Abandoned lineage directory.** A crash in the middle of START can leave an empty lineage directory (or one holding only an `.atomic-*` temp). It is inert (never read as state, reported by `review_inspect` as unreadable, a restart opens a new lineage). The next START sweeps, under the store lock, at most 16 per call of those older than one hour, examining at most 512 old lineage directories per call (a directory that holds a `review-state.json` is live and skipped without using that budget, so live lineages no longer count against that cap; abandoned directories past the first 10000 lineage entries, or behind 512 or more old non-removable directories, are not reached); it never removes a directory with a state, a receipt, a `LOCK` or any other file, never follows a symlink, and read-only tools never sweep.
-- **Deferred.** Recover, reclaim, quarantine and legacy maintenance are not part of v2 (see the [roadmap](../../docs/roadmap.md)).
+- **Deferred.** Recover, reclaim, quarantine and legacy maintenance are not part of v2 (see the [roadmap](roadmap.md)).
 
 ## What's in v1.1
 
@@ -637,4 +637,4 @@ There is no CI: releases are cut by hand. Run `uv run pytest` first, then, in or
 
 ## License and attribution
 
-MIT. This is a port of gentle-shell <!-- odd-check: allow --> (MIT); see [NOTICE](NOTICE).
+MIT. This is a port of gentle-shell <!-- odd-check: allow --> (MIT); see [NOTICE](../NOTICE).

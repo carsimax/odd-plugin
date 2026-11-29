@@ -17,6 +17,39 @@ PY_ALLOW = ("installer/", "lib/system.py", "review/risk.py")
 LITERAL_ALLOW = {("lib/session_integrations.py", "codegraph-warm.js"), ("lib/session_integrations.py", "skill-registry.js")}
 
 
+#: S7: docs and README. Files allowed to keep node text, exact path (or directory prefix ending in "/") and reason.
+DOC_ALLOW = {
+    "docs/roadmap.md": "v1-v9 history",
+    "docs/roadmap-v10-python.md": "the roadmap quotes the legacy TS/JS it retires",
+    "docs/research/": "dated research notes about the Node-era implementation",
+    "docs/bench/": "Node-era bench baselines and findings, kept as recorded (not comparable with the Python bench)",
+    "docs/eval/hard-2026-11-25.md": "dated eval result (eval task repos are JS data graded with `node --test`)",
+    "docs/eval/head-to-head-2026-11-26.md": "dated eval result",
+    "docs/eval/odd-skills-2026-11-25.md": "dated eval result",
+    "docs/eval/odd-skills-rerun-2026-11-26.md": "dated eval result",
+    "docs/eval/pilot-2026-11-25.md": "dated eval result",
+    "docs/contracts/test-mapping.md": "the table names the TS cases it ported or dropped",
+}
+#: docs/manual.md keeps its per-release history; only these headings are checked for node text.
+MANUAL_HISTORY = re.compile(r"^## (What's new in|Upgrade notes for|What's in v|What v0\.2 shipped)")
+
+
+def doc_hits(root: Path = ROOT) -> list[str]:
+    hits = []
+    files = [root / "README.md", *sorted((root / "docs").rglob("*.md"))]
+    for f in files:
+        rel = f.relative_to(root).as_posix()
+        if any(rel == a or (a.endswith("/") and rel.startswith(a)) for a in DOC_ALLOW):
+            continue
+        history = False
+        for line in f.read_text(errors="replace").splitlines():
+            if line.startswith("## "):
+                history = rel == "docs/manual.md" and bool(MANUAL_HISTORY.match(line))
+            if not history:
+                hits += [f"{rel}: {m.group(0)}" for m in NODE_TEXT.finditer(line)]
+    return hits
+
+
 def _docstring_nodes(tree: ast.AST) -> set[int]:
     out = set()
     for n in ast.walk(tree):
@@ -65,3 +98,14 @@ def test_the_check_catches_an_injected_node_instruction(tmp_path):
     src.mkdir()
     (src / "m.py").write_text('"""doc review-mode.js is ignored."""\nUSAGE = "usage: coordinator.js [--x]"\n')
     assert python_hits(src) == ["m.py:2: coordinator.js"]
+
+
+def test_the_docs_and_readme_name_no_node_command():
+    assert doc_hits() == []
+
+
+def test_the_doc_check_catches_node_text_outside_history_sections(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "README.md").write_text("Run `npm test`.\n")
+    (tmp_path / "docs" / "manual.md").write_text("## What's new in 1.0\nnode dist/cli/x.js\n## Install\nrun `npm ci`\n")
+    assert doc_hits(tmp_path) == ["README.md: npm test", "docs/manual.md: npm ci"]

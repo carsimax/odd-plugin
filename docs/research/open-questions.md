@@ -14,7 +14,7 @@ Status of Q1, Q2, Q3, Q6, Q7 (all answered): see [Findings](#findings) (spiked 2
 
 ## Findings
 
-All spikes live in [`../../spikes/`](../../spikes/README.md) and load only via `claude --plugin-dir` (session-only). Scratch cwd: `spikes/scratch/`. Raw evidence: `spikes/*/debug*.log`, `spikes/03-subagent-hooks/hook-log.jsonl`. Note: this machine's `claude` session also auto-loads a third-party `orca-agent-view` plugin dir and a `gentle-py` UserPromptSubmit hook (visible in debug logs); they are unrelated to the spikes.
+All spikes live in `spikes/` (removed from the repository in Phase 8.5) and load only via `claude --plugin-dir` (session-only). Scratch cwd: `spikes/scratch/`. Raw evidence: `spikes/*/debug*.log`, `spikes/03-subagent-hooks/hook-log.jsonl`. Note: this machine's `claude` session also auto-loads a third-party `orca-agent-view` plugin dir and a `gentle-py` UserPromptSubmit hook (visible in debug logs); they are unrelated to the spikes.
 
 ### Q1 - Mods enabled? **Answered: yes, mods load interactively and in `-p`; `prompt.compose/section/context` are NOT available to third-party mods**
 
