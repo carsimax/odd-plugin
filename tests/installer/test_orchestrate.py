@@ -744,3 +744,44 @@ def test_dry_run_reports_the_rewrite_of_our_recorded_odd_review(tmp_path):
     r = plan_full_install(InstallFlowOptions(env=env, homedir=home, runner=runner, source=source, confirm_dep=lambda a: True))
     assert "would register odd-review (rewrite)" in step(r, "mcp").detail
     assert snapshot(home) == before
+
+
+# ---------------------------------------------------------------- S6g: the retired deny profile is removed on update, only when odd wrote it
+
+
+def _seed_deny_rules(ctx, user_rules, record):
+    """The rules an older `setup --deny-profile install` wrote (when `record`), on top of the user's own."""
+    from odd_claude.lib.setup_fs import SetupOptions, apply_deny_profile
+
+    os.makedirs(ctx.paths.claude_dir, exist_ok=True)
+    put(ctx.paths.claude_dir, "settings.json", json.dumps({"permissions": {"deny": user_rules}}, indent=2) + "\n")
+    if record:
+        assert apply_deny_profile(SetupOptions(ctx.managed.settings_path, ctx.paths.data_dir), "install").status == "applied"
+
+
+def test_update_removes_the_deny_profile_rules_odd_claude_wrote_and_keeps_the_users_own(tmp_path):
+    from odd_claude.lib.deny_profile import DENY_PROFILE_RULES
+    from odd_claude.lib.setup_fs import read_deny_owned
+
+    home, env, source, ctx = setup(tmp_path)
+    install(home, env, source)
+    _seed_deny_rules(ctx, ["Bash(rm *)", "Bash(git push *)"], record=True)
+    assert set(DENY_PROFILE_RULES) <= set(json.loads(read(ctx.managed.settings_path))["permissions"]["deny"])
+    seen = []
+    r = run_update_flow(UpdateFlowOptions(env=env, homedir=home, runner=machine(rel=make_release(tmp_path, "9.9.10"))[0], force=True), lambda s: seen.append(s.id))
+    assert r.status == "updated" and "deny-profile" in seen
+    assert json.loads(read(ctx.managed.settings_path))["permissions"]["deny"] == ["Bash(rm *)", "Bash(git push *)"]
+    assert read_deny_owned(ctx.paths.data_dir) == []
+
+
+def test_update_leaves_deny_rules_alone_when_the_state_does_not_record_that_odd_claude_wrote_them(tmp_path):
+    from odd_claude.lib.deny_profile import DENY_PROFILE_RULES
+
+    home, env, source, ctx = setup(tmp_path)
+    install(home, env, source)
+    mine = [*DENY_PROFILE_RULES, "Bash(rm *)"]
+    _seed_deny_rules(ctx, mine, record=False)
+    seen = []
+    r = run_update_flow(UpdateFlowOptions(env=env, homedir=home, runner=machine(rel=make_release(tmp_path, "9.9.10"))[0], force=True), lambda s: seen.append(s.id))
+    assert r.status == "updated" and "deny-profile" not in seen
+    assert json.loads(read(ctx.managed.settings_path))["permissions"]["deny"] == mine

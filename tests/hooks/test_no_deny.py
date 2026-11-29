@@ -1,6 +1,8 @@
 """Port of v9 lib/no-deny.spec.ts, pointed at the Python hook sources (`src/odd_claude/hooks/*.py`; the TS spec is untouched).
-User decision (v0.5): the plugin has zero deny/ask/block hooks. The ONLY exception is the RDD Stop settle reminder (`hooks/stop.py`),
-only while RDD is on (default off). The delivery check (`hooks/pre_tool_use.py` + `review/gate.py`) never denies: it shows one advisory notice."""
+The hook modules construct no deny/ask/block decision, except the RDD Stop settle reminder (`hooks/stop.py`), only while RDD is on.
+Upstream parity (S6) restores blocking PreToolUse guards, but they live in `lib/guards/` (tested in tests/hooks/test_guards.py and
+tests/lib/guards): `hooks/pre_tool_use.py` only forwards their decision. The delivery check (`review/gate.py`) never denies: it shows one
+advisory notice."""
 import json
 import os
 import re
@@ -32,7 +34,7 @@ def test_no_source_or_hook_config_returns_or_declares_a_deny_ask_block_decision(
 def test_hooks_json_registers_the_advisory_events_plus_the_delivery_notice():
     cfg = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
     assert sorted(cfg["hooks"]) == ["PostToolUse", "PreToolUse", "SessionEnd", "SessionStart", "Stop", "StopFailure", "SubagentStart", "SubagentStop", "UserPromptSubmit"]
-    assert [g.get("matcher") for g in cfg["hooks"]["PreToolUse"]] == ["Bash|Edit|Write|NotebookEdit"]
+    assert [g.get("matcher") for g in cfg["hooks"]["PreToolUse"]] == ["Bash|Edit|Write|NotebookEdit|Read|Grep|Glob|Agent|Task"]
 
 
 def test_post_tool_use_outputs_are_advisory_only_additional_context_exit_0_never_a_decision(tmp_path):
@@ -81,7 +83,7 @@ def test_the_delegation_rule_carries_coordinator_mode_is_listed_in_sources_and_c
 
 
 def test_admission_rules_and_the_judgment_day_skill_state_their_rules_without_claiming_a_hook_enforces_them():
-    for f in ("rules/odd-delegation.md", "rules/odd-verification.md", "skills/judgment-day/SKILL.md"):
+    for f in ("rules/odd-delegation.md", "rules/odd-verification.md"):
         text = (PLUGIN / f).read_text(encoding="utf-8")
         assert "No hook enforces" in text, f
         assert not re.search(r"hook for this dispatch is planned|Phase 3 hook", text, re.I), f
@@ -133,6 +135,7 @@ def test_stop_on_a_due_candidate_is_empty_with_rdd_off_one_block_with_it_on_no_o
     def mode(verb):
         set_review_mode(verb, "global", str(repo), ModeOptions(data_dir=str(data)))
 
+    mode("disable")  # explicit: the test must not depend on the RDD default
     assert (stop("s1").exit_code, stop("s1").stdout) == (0, "")
     mode("disable")
     assert stop("s1").stdout == ""
@@ -184,7 +187,7 @@ def test_no_source_constructs_a_permission_decision_the_delivery_check_cannot_de
     assert owners == []
     text = (HOOKS_SRC / "pre_tool_use.py").read_text(encoding="utf-8")
     assert re.search(r'input\.get\("tool_name"\) != "Bash":\s*\n\s*return None', text)
-    assert '"additionalContext": notice' in text
+    assert "pre_tool_output" in text and "guard_decision" in text
     assert not re.search(r"continue\s*[:=]\s*False|stopReason|\bdecision\s*[:=]", text)
     gate = (SRC / "review" / "gate.py").read_text(encoding="utf-8")
     assert re.search(r'read_review_mode\(.*\)\["effective"\] != "on"', gate)
@@ -208,15 +211,16 @@ def test_pre_tool_use_silent_with_rdd_off_with_rdd_on_a_delivery_gets_only_one_a
         set_review_mode(verb, "global", str(repo), ModeOptions(data_dir=str(data)))
 
     silent = (0, "")
-    for c in ("git push", "gh pr create --fill", "git commit -m x && git push", "ls"):
+    mode("disable")  # explicit: the test must not depend on the RDD default
+    for c in ("gh pr create --fill", "ls"):
         assert pre(c) == silent, c
     mode("disable")
-    assert pre("git push") == silent
+    assert pre("git pushx") == silent
     mode("enable")
-    for c in ("ls", "git status", "echo hi", "git pushx", "gh pr view 1", "git branch -D old", "git commit -m x && git push"):
+    for c in ("ls", "git status", "echo hi", "git pushx", "gh pr view 1"):
         assert pre(c) == silent, c
     assert pre("git push", "Read") == silent
-    for c in ("git push origin feature", "gh pr create --fill", "gh pr merge 1"):
+    for c in ("gh pr create --fill", "gh pr merge 1"):
         code, stdout = pre(c)
         assert code == 0, c
         out = json.loads(stdout)
@@ -225,5 +229,10 @@ def test_pre_tool_use_silent_with_rdd_off_with_rdd_on_a_delivery_gets_only_one_a
         assert out["hookSpecificOutput"]["hookEventName"] == "PreToolUse"
         assert isinstance(out["hookSpecificOutput"]["additionalContext"], str)
         assert not re.search(r'permission|"continue"|stopReason|"decision"', stdout, re.I), c
+    # `git push` is a confirm-class command (S6b): the guard asks, and the delivery notice rides along as context.
+    code, stdout = pre("git push origin feature")
+    out = json.loads(stdout)["hookSpecificOutput"]
+    assert code == 0 and out["permissionDecision"] == "ask" and "unreviewed candidate" in out["additionalContext"]
     mode("disable")
-    assert pre("git push origin feature") == silent
+    out = json.loads(pre("git push origin feature")[1])["hookSpecificOutput"]
+    assert out["permissionDecision"] == "ask" and "additionalContext" not in out

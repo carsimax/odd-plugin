@@ -558,7 +558,7 @@ def run_review(input: dict, deps: dict | None = None) -> dict:
                         **({"projection": input["projection"]} if "projection" in input else {}),
                         **({"lenses": input["lenses"]} if "lenses" in input else {}),
                         **({"lensesReason": input["lensesReason"]} if "lensesReason" in input else {}),
-                        "consent": "relay",
+                        "consent": input.get("startConsent", "relay"),  # "granted" only under the session permission (tools.py)
                         **({"locale": input["locale"]} if "locale" in input else {}),
                         **({"requestContext": input["requestContextPath"]} if "requestContextPath" in input else {}),
                         "riskAssessor": risk_assessor,

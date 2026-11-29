@@ -54,9 +54,10 @@ def test_delivery_notice_pins_its_word_match(tmp_path):
 def test_rdd_off_non_delivery_commands_and_a_chain_that_changes_the_candidate_stay_silent(tmp_path):
     f = F(tmp_path)
     for c in ["git push", "gh pr create --fill"]:
-        assert f.notice(c) is None, f"default off: {c}"
-    f.off()
-    assert f.notice("git push") is None
+        assert f.notice(c) == NOTICE, f"default on: {c}"
+    f.off()  # a recorded off wins over the default
+    for c in ["git push", "gh pr create --fill"]:
+        assert f.notice(c) is None, f"recorded off: {c}"
     f.on()
     for c in ["ls", "git status", "gh pr view 1", "git pushx", "git commit -m x && git push", "git -C . merge main && git push", "git pull && git push"]:
         assert f.notice(c) is None, c
@@ -113,3 +114,13 @@ def test_unicode_and_odd_commands(tmp_path):
     assert f.notice("git push\n") == NOTICE
     assert f.notice("") is None
     assert os.path.isdir(f.repo)
+
+
+def test_delivery_stays_advisory_the_gate_only_ever_returns_one_notice_text_or_nothing_and_never_a_decision(tmp_path):
+    """S4e: RDD never blocks the reported delivery commands (upstream gentle-shell 424b6c06f)."""
+    f = F(tmp_path)  # on by default
+    out = f.notice("git push")
+    assert out == NOTICE and isinstance(out, str)
+    assert f.notice("git push", cwd=str(tmp_path / "missing")) is None, "a failure yields no notice, never an error or a block"
+    src = Path(G.__file__).read_text()
+    assert not re.search(r"\b(deny|block|permissionDecision)\b", src.split('"""', 2)[2])

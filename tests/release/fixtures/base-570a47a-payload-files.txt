@@ -2,7 +2,6 @@ agents/odd-explore.md
 agents/odd-jd-fix.md
 agents/odd-jd-judge-a.md
 agents/odd-jd-judge-b.md
-agents/odd-plan-check.md
 agents/odd-review-readability.md
 agents/odd-review-reliability.md
 agents/odd-review-resilience.md

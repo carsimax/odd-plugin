@@ -56,10 +56,12 @@ def test_user_prompt_submit_emits_a_bounded_language_anchor_for_human_prompts_on
     assert hook("UserPromptSubmit", {}, tmp_path) == RunResult(0, "")
 
 
-def test_no_event_emits_a_decision_for_a_destructive_bash_input(tmp_path):
+def test_only_pre_tool_use_decides_on_a_destructive_bash_input(tmp_path):
     inp = {"session_id": "s", "tool_name": "Bash", "tool_input": {"command": "rm -rf / && git reset --hard"}, "agent_id": "a1", "agent_type": "odd-claude:odd-worker"}
-    for event in ("PreToolUse", "Stop", "SubagentStop", "PostToolUse"):
+    for event in ("Stop", "SubagentStop", "PostToolUse"):
         assert hook(event, inp, tmp_path) == RunResult(0, ""), event
+    out = json.loads(hook("PreToolUse", inp, tmp_path).stdout)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "deny"
 
 
 def test_hooks_json_registers_exactly_the_default_handlers_via_the_run_dispatcher():

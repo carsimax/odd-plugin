@@ -3,6 +3,7 @@ FAKE `claude` first on its PATH (the real binary is never run), and the delivery
 and off. The risk tiers come from the real classifier: a dependency change is high (4 lenses), a deletion medium (1 lens), documentation
 low (0). Every tool result the server returns is checked by the envelope conformance (envelopes.py) as it goes by."""
 import json
+import os
 import re
 from contextlib import contextmanager
 
@@ -51,7 +52,17 @@ def off(w: World) -> None:
 SILENT = (0, "")
 
 
-def gate(w: World, command: str = "git push"):
+def allow_push(w: World) -> None:
+    """The delivery gate without the S6b ask: a global guardrails config (HOME is the world dir) that allows `git push`."""
+    d = os.path.join(w.dir, ".odd-claude")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "runtime-guardrails.json"), "w") as f:
+        json.dump({"guardedCommands": {"gitPush": "allow"}}, f)
+
+
+def gate(w: World, command: str = "git push", guarded: bool = False):
+    if not guarded:
+        allow_push(w)
     return run_hook("PreToolUse", {"session_id": "s1", "cwd": w.repo, "tool_name": "Bash", "tool_input": {"command": command}}, w)
 
 
@@ -142,7 +153,8 @@ def test_medium_risk_one_lens():
 def test_high_risk_four_lenses():
     """high risk (4 lenses): group capture; the notice shows until the review is acknowledged, then not; a new commit is a new candidate"""
     with scenario(commit_high) as (c, w, fake):
-        # RDD off (default): silent whatever the review state is
+        # a recorded RDD off wins over the default (on): silent whatever the review state is
+        off(w)
         allowed(gate(w), "RDD off, unreviewed high risk")
         allowed(stop(w), "RDD off: no Stop reminder")
         on(w)
@@ -190,7 +202,7 @@ def test_correction_severe_finding():
         asked = run_to_outcome(c, lineage_id=started["lineage_id"])
         assert asked["outcome"] == "input-required"
         assert asked["correction"]["allowed_paths"] == ["a.txt"]
-        assert asked["correction"]["attempts_remaining"] == 2
+        assert asked["correction"]["attempts_remaining"] == 1
         assert read_state(w.common_dir, started["lineage_id"])["state"] == "correction_required"
         assert not re.search(r"permission", gate(w)[1]), "a severe finding never denies a delivery"
 
@@ -265,3 +277,14 @@ def test_coverage_every_tool_and_envelope_family_exercised():
     for k in ["consent", "start", "start-outcome", "status", "ack", "run:captured", "run:forecast", "run:closed", "run:input-required", "run:consent-required", "error"]:
         assert k in seen, f"no {k} envelope was conformance-checked (saw {', '.join(sorted(seen))})"
     assert len(REVIEW_TOOL_NAMES) >= 10
+
+
+def test_git_push_asks_with_the_delivery_notice_without_the_allow_config():
+    """without the guardrails config, `git push` asks (S6b) and the unreviewed-candidate notice rides along"""
+    with scenario(commit_high) as (c, w, fake):
+        on(w)
+        code, out = gate(w, guarded=True)
+        assert code == 0
+        o = json.loads(out)["hookSpecificOutput"]
+        assert o["permissionDecision"] == "ask"
+        assert o["additionalContext"] == UNREVIEWED_DELIVERY_NOTICE

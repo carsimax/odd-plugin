@@ -17,7 +17,7 @@ def test_pre_tool_use_puts_the_delivery_notice_before_the_writer_advisory(tmp_pa
     (f.repo / "package.json").write_text(PKG_DEP)
     git(f.repo, "commit", "-q", "-am", "deps")
     f.on()
-    payload = {"session_id": "s1", "cwd": str(f.repo), "tool_name": "Bash", "tool_input": {"command": "git push"}, "agent_id": "a"}
+    payload = {"session_id": "s1", "cwd": str(f.repo), "tool_name": "Bash", "tool_input": {"command": "gh pr create --fill"}, "agent_id": "a"}
     parts = context(hook("PreToolUse", payload, tmp_path / "data")).split("\n\n")
     assert [p.split(":")[0] for p in parts] == ["RDD", "Writers never commit, push or open or merge pull requests"]
 

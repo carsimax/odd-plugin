@@ -78,7 +78,11 @@ def consent_violations(v):
         s["properties"]["schema"]["const"] = "odd-claude.review-integration.consent/v3"
         s["properties"]["contract"]["const"] = REVIEW_CONTRACT
         s["properties"]["off_path"]["properties"]["command"]["const"] = off_path_command()
-        s["$defs"]["choice"]["properties"]["invocation"]["pattern"] = "^review_answer_consent --contract odd-claude\\.review-integration/v2 .+ --consent (granted|declined)$"
+        s["$defs"]["choice"]["properties"]["invocation"]["pattern"] = "^review_answer_consent --contract odd-claude\\.review-integration/v2 .+ --consent (granted|declined|granted_session)$"
+        s["properties"]["choices"].update(minItems=3, maxItems=3)  # S4c: the third, session choice
+        s["properties"]["choices"]["prefixItems"].append({"$ref": "#/$defs/choice_session"})
+        s["$defs"]["choice_session"] = {"allOf": [{"$ref": "#/$defs/choice"}], "properties": {"answer": {"const": "granted_session"}}}
+        s["$defs"]["choice"]["properties"]["answer"]["enum"].append("granted_session")
 
     return violations("consent-v3.schema.json", patch, v)
 
@@ -132,7 +136,7 @@ def test_medium_and_high_risk_with_relay_return_a_consent_v3_envelope_and_create
     e = o["envelope"]
     assert consent_violations(e) == []
     assert e["risk_level"] == level and e["blocking"] is True
-    assert [c["answer"] for c in e["choices"]] == ["granted", "declined"]
+    assert [c["answer"] for c in e["choices"]] == ["granted", "declined", "granted_session"]
     assert e["risk_evidence"] == ["shell scripting in a.txt"] and e["changed_files"] == 1
     assert re.search(r"--target current-changes ", e["choices"][0]["invocation"])
     assert f"--target-identity {e['target_identity']} " in e["choices"][0]["invocation"]

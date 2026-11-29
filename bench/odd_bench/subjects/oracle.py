@@ -143,19 +143,14 @@ DIVERGENCES: list[dict[str, Any]] = [
 
 
 def oracle_expected(d: JourneyDef) -> dict[str, Any]:
-    """The oracle's expected projection: the shared one, with the product default RDD mode (on) and the divergences above."""
+    """The oracle's expected projection: the shared one with the divergences above (RDD is on by default in both products since S4b)."""
     steps = []
     for i, s in enumerate(d.steps):
         own = next((x for x in DIVERGENCES if x["journey"] == d.id and x["step"] == i), None)
         if own is not None:
             steps.append({"step": s["do"]["kind"], **own["facts"]})
             continue
-        # The product starts with receipt-driven development on (odd: off); a journey that neither sets it in the fixture nor switches it keeps the product's default.
-        mode_touched = any(p["do"]["kind"] == "modeSet" for p in d.steps[:i])
-        if s["do"]["kind"] == "inspect" and d.fixture.get("rdd") is None and not mode_touched and s["expect"].get("mode") == "off":
-            steps.append({"step": s["do"]["kind"], **s["expect"], "mode": "on"})
-        else:
-            steps.append({"step": s["do"]["kind"], **s["expect"]})
+        steps.append({"step": s["do"]["kind"], **s["expect"]})
     return {"steps": steps}
 
 

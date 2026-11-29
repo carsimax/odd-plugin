@@ -1,5 +1,5 @@
 """`python -m odd_claude.cli.review_mode <enable|disable|status> [--scope global|clone] [--cwd <repo>] [--data-dir <dir>] [--json]`
-(port of v9 cli/review-mode.ts). The RDD mode switch (U13). Review-driven development is OFF until enabled. `global` (default) is the
+(port of v9 cli/review-mode.ts). The RDD mode switch (U13). Review-driven development is ON by default; `disable` records an explicit off, which always wins. `global` (default) is the
 user-wide switch kept in plugin state; `clone` is an off-only override for one repository under <git-common-dir>/odd-plugin. `status` is
 read-only. Exit codes: 0 ok; 1 the switch could not be written; 2 usage error.
 

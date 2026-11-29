@@ -14,14 +14,14 @@ from odd_claude.lib.context import (
 from odd_claude.lib.state import StateOptions, write_plugin_state
 
 
-def ctx(mode="organic", **kw):
+def ctx(mode="full", **kw):
     return build_session_context(SessionContextInput(delegation_mode=mode, **kw))
 
 
 def test_session_context_keeps_only_dynamic_lines():
     text = ctx()
     assert text.startswith("# odd-claude session context")
-    assert "Coordinator mode: OFF" in text and "Background subagents: off" in text
+    assert "Coordinator mode: ON" in text and "Background subagents: off" in text
     assert text.count("Coordinator mode:") == 1
     assert "Delegation mode:" not in text
 
@@ -39,8 +39,8 @@ def test_session_context_mentions_no_mentor_mode():
 
 
 def test_full_delegation_changes_the_text():
-    assert "Coordinator mode: ON (full delegation)" in ctx("full")
-    assert not re.search(r"full delegation\)", ctx(), re.I)
+    assert "Coordinator mode: ON (full delegation)" in ctx()
+    assert not re.search(r"full delegation\)", ctx("organic"), re.I)
 
 
 def test_context_stays_small_and_has_no_forbidden_identifiers():
@@ -111,10 +111,10 @@ def test_write_delegation_mode_stores_and_an_invalid_mode_keeps_the_stored_value
 
 
 def test_context_states_the_active_mode_and_the_rule_wording():
-    on = ctx("full")
+    on = ctx()
     assert "Coordinator mode: ON" in on and "always-loaded rule `odd-delegation`" in on
     assert not re.search(r"cards|\.md", on)
     assert "rule you follow; no hook blocks edits" in on
     assert not re.search(r"denies|blocked by the harness|enforced by", on, re.I)
-    off = ctx()
+    off = ctx("organic")
     assert "Coordinator mode: OFF" in off and "odd-delegation" not in off

@@ -21,7 +21,7 @@ from odd_claude.lib.state import StateOptions, read_plugin_state, write_plugin_s
 # S1: the user's table (all effort medium).
 TABLE = {
     "review-refuter": "opus", "review-validator": "opus", "odd-jd-judge-a": "opus", "odd-jd-judge-b": "sonnet",
-    "odd-jd-fix": "sonnet", "odd-explore": "haiku", "odd-verify": "opus", "odd-plan-check": "sonnet", "odd-worker": "sonnet",
+    "odd-jd-fix": "sonnet", "odd-explore": "haiku", "odd-verify": "opus", "odd-worker": "sonnet",
     "odd-review-readability": "sonnet", "odd-review-reliability": "sonnet", "odd-review-resilience": "sonnet", "odd-review-risk": "opus",
 }  # fmt: skip
 BALANCED = {k: RoleRoute(model=m, effort="medium") for k, m in TABLE.items()}
@@ -40,7 +40,7 @@ def route(model, effort=None):
 def test_presets_cover_every_agent_with_a_whitelisted_model_and_effort():
     assert PRESET_NAMES == ("balanced", "economy", "max")
     assert sorted(PROFILE_ROLES) == [
-        "odd-explore", "odd-jd-fix", "odd-jd-judge-a", "odd-jd-judge-b", "odd-plan-check", "odd-review-readability",
+        "odd-explore", "odd-jd-fix", "odd-jd-judge-a", "odd-jd-judge-b", "odd-review-readability",
         "odd-review-reliability", "odd-review-resilience", "odd-review-risk", "odd-verify", "odd-worker",
     ]  # fmt: skip
 
@@ -223,3 +223,11 @@ def test_a3_preset_list_shows_both_judges():
     assert "judges=opus/sonnet (default)" in lines[0] and lines[0].startswith("* balanced ")
     assert "judges=sonnet/sonnet" in lines[1] and lines[1].startswith("  economy   ")
     assert "judges=opus/opus" in lines[2]
+
+
+def test_context_line_emits_effort_per_role_when_the_profile_has_one(opts):
+    line = profile_context_line(opts)
+    assert "odd-worker=sonnet/medium" in line and "odd-verify=opus/medium" in line and "odd-explore=haiku," in line and "haiku/" not in line
+    assert "pass the `model` and `effort` parameters" in line
+    set_role("odd-worker", "sonnet", None, opts)
+    assert re.search(r"odd-worker=sonnet(,|\.)", profile_context_line(opts))

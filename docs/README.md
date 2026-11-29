@@ -9,8 +9,8 @@
 1. Source is 100% `upstream/gentle-shell`; no other projects are used as input.
 2. Naming: prefix `odd`, global names (no plugin namespace); never `gentle-` (see below).
 3. No telemetry of any kind. Telemetry-related Claude Code APIs are documented only as capability facts.
-4. Coordinator mode (full delegation) is ON by default (user decision 2026-11-18).
-5. No deny/ask/block hooks; protection relies on Claude Code native permissions (user decision 2026-11-18). Scoped exception for v2 (user decision 2026-11-19): only the RDD Stop settle reminder can block, and only when RDD is turned on (it is off by default). The delivery check (`git push`, `gh pr`) only warns (upstream v5, S2).
+4. Coordinator mode (full delegation) is ON by default (user decision 2026-11-18, kept in the upstream parity phase as a deliberate deviation from upstream organic); `/odd-coordinator off` switches to organic.
+5. Superseded by the upstream parity phase: a PreToolUse guard blocks hard-destructive commands and sensitive paths and asks before `git push`, publish and data-loss commands (earlier decision 2026-11-18: no deny/ask/block hooks). Scoped exception for v2 (user decision 2026-11-19): only the RDD Stop settle reminder can block, and only when RDD is turned on (it is on by default since the upstream parity phase). The delivery check (`git push`, `gh pr`) only warns (upstream v5, S2).
 
 ## Naming convention
 

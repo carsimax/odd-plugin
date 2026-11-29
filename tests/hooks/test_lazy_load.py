@@ -59,7 +59,12 @@ CASES = [
 
 @pytest.mark.parametrize("name,event,extra,own,review_free", CASES, ids=[c[0] for c in CASES])
 def test_loads_neither_the_review_engine_nor_another_events_handler(tmp_path, name, event, extra, own, review_free):
-    files, _ = loaded(tmp_path, event, {**project(tmp_path), **extra})
+    base = project(tmp_path)
+
+    def off(data):  # explicit, so the case does not depend on the RDD default
+        set_review_mode("disable", "global", base["cwd"], ModeOptions(data_dir=str(data)))
+
+    files, _ = loaded(tmp_path, event, {**base, **extra}, off if "RDD off" in name else None)
     assert "odd_claude.hooks.run" in files, files
     for m in ENGINE:
         assert m not in files, f"{m} was loaded: {files}"
@@ -82,3 +87,14 @@ def test_pre_tool_use_and_stop_load_the_delivery_notice_and_the_settle_engine_on
     (tmp_path / "loaded.json").unlink()
     stop, _ = loaded(tmp_path, "Stop", {**base, "stop_hook_active": False}, on)
     assert "odd_claude.hooks.stop" in stop, stop
+
+
+def test_the_rdd_off_pre_tool_use_path_runs_the_guards_without_loading_the_review_engine(tmp_path):
+    base = project(tmp_path)
+
+    def off(data):
+        set_review_mode("disable", "global", base["cwd"], ModeOptions(data_dir=str(data)))
+
+    files, out = loaded(tmp_path, "PreToolUse", {**base, "tool_name": "Bash", "tool_input": {"command": "git push --force origin main"}}, off)
+    assert json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert "odd_claude.lib.guards" in files and not [m for m in ENGINE if m in files], files

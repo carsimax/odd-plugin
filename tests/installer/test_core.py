@@ -135,7 +135,7 @@ def test_models_balanced_defaults_presets_selectable_overrides_make_custom():
     bal = default_selection()
     assert bal["profile"] == "balanced"
     assert bal["roles"] == {
-        "odd-explore": "haiku", "odd-verify": "opus", "odd-plan-check": "sonnet", "odd-worker": "sonnet", "odd-jd-fix": "sonnet", "odd-jd-judge-a": "opus",
+        "odd-explore": "haiku", "odd-verify": "opus", "odd-worker": "sonnet", "odd-jd-fix": "sonnet", "odd-jd-judge-a": "opus",
         "odd-jd-judge-b": "sonnet", "odd-review-readability": "sonnet", "odd-review-reliability": "sonnet", "odd-review-resilience": "sonnet", "odd-review-risk": "opus",
     }
     assert build_selection("economy")["roles"]["odd-verify"] == "haiku"

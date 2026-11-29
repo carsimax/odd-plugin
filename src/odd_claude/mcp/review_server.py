@@ -21,6 +21,7 @@ from ..lib.version import plugin_version
 from ..review.run import AbortSignal
 from ..review.runner import kill_live_reviewers
 from .server_core import MAX_LINE_BYTES, SUPPORTED_PROTOCOLS, Response, inflight_key, is_object, rpc_error, serve_lines
+from ..review.session_permission import SessionPermission
 from .tools import TOOL_BY_NAME, TOOLS, ToolContext, call_tool, fail
 
 __all__ = ["MAX_LINE_BYTES", "SUPPORTED_PROTOCOLS", "SERVER_NAME", "ReviewServer", "serve", "main"]
@@ -28,7 +29,7 @@ __all__ = ["MAX_LINE_BYTES", "SUPPORTED_PROTOCOLS", "SERVER_NAME", "ReviewServer
 SERVER_NAME = "odd-review"
 
 INSTRUCTIONS = (
-    "Review tools of odd-claude. Start with review_status and follow only the next_transition it returns. Consent is the human's: review_start relays the question, review_answer_consent records only their explicit answer. Reviewers cost money: acknowledge a forecast before they run. Exception: only a standing consent recorded in the feature document `## Log` (asked once per tracked feature, covering only that feature branch's work-unit commit candidates) lets the parent answer consent and acknowledge forecasts for them, never on your own judgment; otherwise the human answers."
+    "Review tools of odd-claude. Start with review_status and follow only the next_transition it returns. Consent is the human's: review_start relays the question, review_answer_consent records only their explicit answer. Reviewers cost money: the first capture of a reviewer slot or group runs no models and returns a forecast; relay it to the user in their language with every field, then resubmit the same binding with reviewer_run_acknowledged true, without waiting for an answer. Consent stays human-only: if the human picks the session option (granted_session) of the consent question, review_start answers consent itself for the rest of this Claude session, for this Git clone and its worktrees, until the session ends or review_session_permission with action revoke is called."
 )
 
 
@@ -46,6 +47,8 @@ def server_version() -> str:
 class ReviewServer:
     def __init__(self, opts: dict | None = None):
         self.opts = {} if opts is None else opts
+        # One review MCP server per Claude session: its in-memory permission is the session standing permission.
+        self.permission = SessionPermission()
         self._inflight: dict[str, AbortSignal] = {}
         self._lock = threading.Lock()
 
@@ -110,7 +113,7 @@ class ReviewServer:
 
         def job() -> Response:
             try:
-                ctx = ToolContext(deps=self.opts.get("deps") or {}, signal=controller, default_cwd=self.opts.get("cwd") or os.getcwd())
+                ctx = ToolContext(deps=self.opts.get("deps") or {}, signal=controller, default_cwd=self.opts.get("cwd") or os.getcwd(), permission=self.permission)
                 return {"jsonrpc": "2.0", "id": id, "result": call_tool(tool, arguments, ctx)}
             except Exception as e:  # noqa: BLE001
                 return {"jsonrpc": "2.0", "id": id, "result": fail("internal_error", str(e))}

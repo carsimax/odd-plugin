@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..lib.pid import is_pid_alive
-from ..lib.setup_fs import error_message
+from ..lib.setup_fs import SetupOptions, apply_deny_profile, error_message, read_deny_owned
 from ..lib.version import plugin_version
 from .backup import BackupInfo, list_backups, restore_backup
 from .deps import DepAction, detect_deps, install_deps, plan_deps
@@ -727,6 +727,7 @@ def _integration_steps(o: BaseOptions, ctx: FlowContext, rep: _Reporter, shape: 
     except Exception as err:  # noqa: BLE001
         add("mcp", "failed", error_message(err))
     if extras:
+        retire_deny_profile(ctx, rep, out)
         try:
             r = apply_extras(ctx.managed, ctx.odd_root, _saved_extras(ctx.managed.state_path), o.runner, ctx.env)
             failed = r.settings is not None and r.settings.status == "error"
@@ -734,6 +735,20 @@ def _integration_steps(o: BaseOptions, ctx: FlowContext, rep: _Reporter, shape: 
         except Exception as err:  # noqa: BLE001
             add("extras", "failed", error_message(err))
     return out
+
+
+def retire_deny_profile(ctx: FlowContext, rep: _Reporter, out: list[StepResult]) -> None:
+    """S6g: the opt-in deny profile is retired (the PreToolUse guards replace it). Removes the rules the state records odd-claude wrote; a rule
+    the user had before, or added by hand, is never recorded and survives. Silent when nothing was recorded; a failure is a warning."""
+    try:
+        opts = SetupOptions(ctx.managed.settings_path, ctx.paths.data_dir)
+        if not read_deny_owned(opts.data_dir):
+            return
+        r = apply_deny_profile(opts, "remove")
+        status, detail = ("warning", f"could not remove the retired deny profile rules: {r.error}") if r.status == "error" else ("ok", "removed the retired deny profile rules odd-claude wrote")
+    except Exception as err:  # noqa: BLE001
+        status, detail = "warning", f"could not remove the retired deny profile rules: {error_message(err)}"
+    out.append(rep.emit("deny-profile", "Retire deny profile", status, detail))
 
 
 def _reapply_integrations(o: BaseOptions, ctx: FlowContext, rep: _Reporter) -> list[StepResult]:

@@ -2,7 +2,7 @@
 
 **Goal.** Rebuild odd-claude's deterministic code (hooks, lib, review engine, MCP server, CLI, installer, TUI) in Python 3.14 with Pydantic v2, at behavioral parity with v9, so that the harness can later host its own local-AI services: an own memory (replacing Engram), an own code graph (replacing codegraph) and a curator, backed by Qdrant and Ollama. The tool is personal: it is built to do the job well, not to be fast.
 
-Status: **Phases 0-8.5 complete (Phase 8.5 merged in PR #78, 2026-11-29); Phase 9 (own memory) is next.** Date: 2026-11-29. The v1-v9 history is in [roadmap.md](roadmap.md).
+Status: **Phases 0-8.5 complete (Phase 8.5 merged in PR #78, 2026-11-29); Phase 8.6 (upstream parity) is in progress; Phase 9 (own memory) follows it.** Date: 2026-11-29. The v1-v9 history is in [roadmap.md](roadmap.md).
 
 Everything marked *proposal* or *open question* below is not decided. Everything under [Decisions](#2-decisions) is.
 
@@ -322,6 +322,22 @@ Added by decision D1 (2026-11-27). Runs after v10.0.0 and before Phase 9.
 - **Risk.** Items 5, 6.
 - **Depends on.** Phase 8.
 - **Becomes** `odd/tasks/py-retire-ts.md`.
+
+### Phase 8.6: Upstream parity (ODD, RDD, JD)
+
+**Status: in progress (branch `feat/upstream-parity`; feature doc `odd/tasks/upstream-parity.md`).**
+
+Runs before Phase 9 (after Phase 8.5).
+
+- **Goal.** 1:1 functional parity of ODD, RDD and Judgment Day with gentle-shell, reverting the earlier flow customizations. The intentional differences are listed in `docs/contracts/upstream-parity.md`.
+- **Scope.**
+  - ODD: Coordinator mode stays ON (full delegation) by default (user request, deviates from upstream organic), upstream Delegation Triggers, `odd-plan-check` removed, `ask-on-risk` delivery default, `role=model/effort` in the profile line.
+  - RDD: on by default, one correction attempt, session standing permission, forecasts relayed then resubmitted.
+  - Guards: PreToolUse hard deny, ask on `git push`/publish/data loss, sensitive paths; the deny profile retired.
+  - JD: the reducer, the `odd-jd-fix` admission hook, upstream wording, Bash-free judges.
+- **Risk.** Items 1, 2, 3, 4.
+- **Depends on.** Phase 8.5.
+- **Becomes** `odd/tasks/upstream-parity.md`.
 
 ### Phase 9: Own memory (replaces Engram)
 

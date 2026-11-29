@@ -20,10 +20,12 @@ def base(**kw):
     return {"cwd": "/r", "targetIdentity": ID, "projection": "workspace", "riskLevel": "high", "changedFiles": 1, "changedLines": 1, "riskEvidence": [], "targetArgs": ["--target", "current-changes"], **kw}
 
 
-def test_envelope_has_exactly_two_ordered_choices_whose_invocations_differ_only_by_the_answer():
+def test_envelope_has_exactly_three_ordered_choices_whose_invocations_differ_only_by_the_answer():
     e = build_consent_envelope({"cwd": "/my repo", "targetIdentity": ID, "projection": "staged", "riskLevel": "medium", "changedFiles": 2, "changedLines": 9, "riskEvidence": ["x"], "targetArgs": ["--target", "current-changes"]})
-    assert len(e["choices"]) == 2
-    a, b = e["choices"]
+    assert len(e["choices"]) == 3
+    a, b, c = e["choices"]
+    assert c["answer"] == "granted_session" and c["invocation"].endswith(" --consent granted_session")
+    assert c["invocation"].removesuffix(" --consent granted_session") == a["invocation"].removesuffix(" --consent granted")
     assert a["invocation"].removesuffix(" --consent granted") == b["invocation"].removesuffix(" --consent declined")
     assert a["invocation"].endswith(" --consent granted") and b["invocation"].endswith(" --consent declined")
     assert "--cwd '/my repo' " in a["invocation"]
@@ -63,7 +65,7 @@ def test_a_malformed_identity_is_rejected_and_a_symlinked_declines_dir_is_refuse
 def test_invocations_name_the_final_review_tools_and_the_real_off_switch_no_placeholders():
     assert list(REVIEW_TOOL_NAMES) == [
         "review_assess", "review_inspect", "review_start", "review_status", "review_answer_consent", "review_capture", "review_capture_group",
-        "review_acknowledge_approved", "review_complete", "review_run",
+        "review_acknowledge_approved", "review_complete", "review_session_permission", "review_run",
     ]
     assert INVOCATION_PREFIX == "review_answer_consent"
     assert review_command("start") == "review_start"

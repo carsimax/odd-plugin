@@ -7,7 +7,6 @@
     "agents/odd-jd-fix.md": "1d3d6ba9673a2cb0a521930f422d1e4478631921a8d506d28c1be6842bb3ca02",
     "agents/odd-jd-judge-a.md": "bc4553e6f2fa57768ceb81b095d8cc266ef2983717fda8e50cc0a9db6f3121a1",
     "agents/odd-jd-judge-b.md": "282d69cd46383466f322e130459d40d19f59540f4b7677b1bdac5993bc7e0cef",
-    "agents/odd-plan-check.md": "9df1f08bafec909bdaecb54e9d34292b937b332a7a9e40ad4f0fc4b1f58ac5bc",
     "agents/odd-review-readability.md": "78b071cd1e042647c837e580f747467933141c6233841fdccba33f8da05ebcde",
     "agents/odd-review-reliability.md": "9e0744791ab0f33a679e9580328eb4f68ac3ee61d0710adcb8b5c82ccf300e4d",
     "agents/odd-review-resilience.md": "51769fe3151e55ef6202276356edc78546a73a4f4d3d826883911b73bf9ef167",
@@ -78,7 +77,6 @@
     "roles": {
       "odd-explore": "haiku",
       "odd-verify": "opus",
-      "odd-plan-check": "sonnet",
       "odd-worker": "sonnet",
       "odd-jd-fix": "sonnet",
       "odd-jd-judge-a": "opus",

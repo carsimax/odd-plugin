@@ -20,12 +20,14 @@ def bash(command, **extra):
 
 
 def test_main_thread_write_tools_with_coordinator_on_yield_the_delegation_notice(o):
+    write_delegation_mode("full", o)
     for tool in ["Edit", "Write", "NotebookEdit"]:
         assert advisory_notice(edit(tool), o) == COORDINATOR_WRITE_NOTICE
     assert "Coordinator mode is ON" in COORDINATOR_WRITE_NOTICE and "odd-worker" in COORDINATOR_WRITE_NOTICE
 
 
 def test_agent_type_alone_is_the_main_thread(o):
+    write_delegation_mode("full", o)
     assert advisory_notice(edit("Edit", agent_type="odd-worker"), o) == COORDINATOR_WRITE_NOTICE
 
 
