@@ -265,7 +265,7 @@ def test_no_bin_dir_after_build_failure(sandbox):
 def test_interrupt_during_build_restores_the_previous_dir(sandbox, sig):
     tmp, env, bindir, _, home = sandbox
     assert Path(env["HOME"]).is_relative_to(tmp)
-    _exe(bindir / "uv", UV.replace('if [ "$1" = "venv" ]', 'if [ "$1" = "pip" ]; then touch "$FAKE_LOG.building"; sleep 30; fi\nif [ "$1" = "venv" ]'))
+    _exe(bindir / "uv", UV.replace('if [ "$1" = "venv" ]', 'if [ "$1" = "pip" ]; then touch "$FAKE_LOG.building"; exec sleep 30; fi\nif [ "$1" = "venv" ]'))
     v = home / ".odd-claude" / "versions" / VERSION
     (v / "venv" / "bin").mkdir(parents=True)
     (v / "hooks.json").write_text("staged")
