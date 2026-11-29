@@ -874,3 +874,10 @@ def test_the_module_has_the_v9_public_surface():
                  "resolve_reviewer_timeout_ms", "sanitize_reviewer_env", "redact_excerpt", "classify_failure", "run_reviewer"):
         assert hasattr(R, name), name
     assert (R.DEFAULT_PROMPT_BUDGET_BYTES, R.DEFAULT_DIFF_BUDGET_BYTES) == (768 * 1024, 256 * 1024)
+
+
+def test_default_agents_dir_is_the_resolved_payload_agents_dir():
+    from odd_claude.lib.root import module_root
+
+    assert R._DEFAULT_AGENTS_DIR == str(Path(module_root()) / "agents")
+    assert (Path(R._DEFAULT_AGENTS_DIR) / "odd-review-risk.md").is_file()

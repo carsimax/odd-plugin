@@ -26,3 +26,31 @@ def test_default_env_is_the_process_environment(monkeypatch):
 def test_module_root_is_absolute_and_normalized():
     r = module_root()
     assert r.startswith("/") and ".." not in r and not r.endswith("/")
+
+
+def _installed(tmp_path):
+    v = tmp_path / "versions" / "10.0.0"
+    (v / "agents").mkdir(parents=True)
+    (v / "agents" / "odd-review-risk.md").write_text("x")
+    (v / "hooks").mkdir()
+    (v / "hooks" / "hooks.json").write_text("{}")
+    (v / "venv").mkdir()
+    return v
+
+
+def test_installed_venv_resolves_to_the_version_dir(tmp_path):
+    v = _installed(tmp_path)
+    fake_file = v / "venv/lib/python3.12/site-packages/odd_claude/lib/root.py"
+    assert module_root(file=fake_file, prefix=v / "venv") == str(v)
+    assert (Path(module_root(file=fake_file, prefix=v / "venv")) / "agents" / "odd-review-risk.md").is_file()
+
+
+def test_checkout_payload_wins_over_installed_detection(tmp_path):
+    v = _installed(tmp_path)
+    assert module_root(prefix=v / "venv") == str(Path(__file__).resolve().parents[2] / "payload")
+
+
+def test_venv_without_payload_items_falls_back(tmp_path):
+    (tmp_path / "venv").mkdir()
+    fake_file = tmp_path / "venv/lib/python3.12/site-packages/odd_claude/lib/root.py"
+    assert module_root(file=fake_file, prefix=tmp_path / "venv") == str(fake_file.resolve().parents[3] / "payload")
