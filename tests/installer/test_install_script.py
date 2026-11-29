@@ -354,4 +354,12 @@ def test_a_v9_only_release_says_it_is_not_v10_and_how_to_install_v9(tmp_path):
     r = subprocess.run(["sh", str(SCRIPT), "--no-run"], env=env, capture_output=True, text=True)
     assert r.returncode == 1
     assert "release v9.2.0 has no odd_claude-9.2.0-py3-none-any.whl: it is not a v10 release." in r.stderr
-    assert "gh api 'repos/carsimax/odd-plugin/contents/scripts/install.sh?ref=v9.2.0' -H 'Accept: application/vnd.github.raw' | sh" in r.stderr
+    assert "gh api 'repos/carsimax/odd-plugin/contents/scripts/install.sh?ref=v9.2.0' -H 'Accept: application/vnd.github.raw' | sh -s -- --version 9.2.0" in r.stderr
+
+
+def test_the_v9_route_pins_9_2_0():
+    root = SCRIPT.parents[1]
+    route = "contents/scripts/install.sh?ref=v9.2.0' -H 'Accept: application/vnd.github.raw' | sh -s -- --version 9.2.0"
+    assert route in SCRIPT.read_text()
+    for doc in ("README.md", "docs/manual.md"):
+        assert route.replace("'Accept: application/vnd.github.raw'", '"Accept: application/vnd.github.raw"') in (root / doc).read_text(), doc

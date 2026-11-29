@@ -19,7 +19,7 @@ uv sync && uv run odd-claude install --source .
 For v9 (the Node release), install from the v9.2.0 tag instead:
 
 ```
-gh api 'repos/carsimax/odd-plugin/contents/scripts/install.sh?ref=v9.2.0' -H "Accept: application/vnd.github.raw" | sh
+gh api 'repos/carsimax/odd-plugin/contents/scripts/install.sh?ref=v9.2.0' -H "Accept: application/vnd.github.raw" | sh -s -- --version 9.2.0
 ```
 
 Run `odd-claude` with no arguments for the interactive installer (TUI).
