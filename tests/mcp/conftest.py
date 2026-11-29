@@ -1,11 +1,9 @@
 """Shared helpers of the MCP server tests: real temp git repos and plugin-data dirs (all under tmp_path), an in-process `ReviewServer`
-with the reviewer always injected (never the real `claude`), and a stdio driver that runs the v9 server (`node dist/mcp/review-server.js`)
-or the Python server as a child process with a sandboxed HOME and data dir. The autouse `sandbox` fixture of review/test_run keeps every
+with the reviewer always injected (never the real `claude`), and a stdio driver that runs the Python server as a child process with a sandboxed HOME and data dir. The autouse `sandbox` fixture of review/test_run keeps every
 profile or mode read away from the real ~/.odd-claude and ~/.claude."""
 from odd_claude.lib.version import plugin_version
 import json
 import os
-import shutil
 import subprocess
 import sys
 import threading
@@ -17,13 +15,7 @@ from typing import Any, Callable
 import pytest
 from odd_claude.review.mode import ModeOptions
 
-from lib.conftest import norm_prog
-from review.conftest import REPO_ROOT
 from review.test_run import SEVERE, assess, fake_runner, git, section, sandbox  # noqa: F401
-
-PLUGIN_ROOT = REPO_ROOT / "plugins" / "odd-claude"
-V9_SERVER = PLUGIN_ROOT / "dist" / "mcp" / "review-server.js"
-needs_v9_server = pytest.mark.skipif(shutil.which("node") is None or not V9_SERVER.is_file(), reason="node or plugins/odd-claude/dist/mcp/review-server.js missing")
 
 
 class Fx:
@@ -187,7 +179,6 @@ def child_env(home: str, data: str, extra_path: str | None = None, **more: str) 
 
 
 IMPLS = {
-    "v9": ["node", str(V9_SERVER)],
     "py": [sys.executable, "-m", "odd_claude.mcp.review_server"],
 }
 
@@ -200,13 +191,8 @@ def run_raw(impl: str, data: bytes, env: dict[str, str], cwd: str, timeout: floa
 
 
 def norm(stdout: bytes) -> list[bytes]:
-    """Reply lines (program names normalized) in a canonical order: concurrent tool calls may answer in any order, so lines are compared as a sorted list."""
-    return sorted(norm_prog(line.decode()).encode() for line in stdout.splitlines())  # v9 `node …/review-mode.js` vs v10 `odd-claude review-mode`
-
-
-def unversion(out: bytes) -> bytes:
-    """v9 read package.json (9.2.0), v10 reads pyproject.toml: pin the server version so every other byte is still compared."""
-    return out.replace(f'"version":"{plugin_version()}"'.encode(), b'"version":"9.2.0"')
+    """Reply lines in a canonical order: concurrent tool calls may answer in any order, so lines are compared as a sorted list."""
+    return sorted(stdout.splitlines())
 
 
 class Stdio:

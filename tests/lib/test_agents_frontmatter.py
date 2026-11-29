@@ -4,8 +4,7 @@ from pathlib import Path
 from odd_claude.lib.profiles import PRESET_NAMES, PRESETS, PROFILE_ROLES
 
 ROOT = Path(__file__).resolve().parents[2]
-# shortcut: the payload still lives under plugins/odd-claude until the Phase 8 restructure, then at the repo root.
-AGENTS = next(d for d in (ROOT / "plugins" / "odd-claude" / "agents", ROOT / "agents") if d.is_dir())
+AGENTS = ROOT / "payload" / "agents"
 
 
 def test_profile_roles_list_exactly_the_agent_files_and_every_preset_routes_each():

@@ -1,4 +1,4 @@
-"""The status CLI: always exits 0, read-only, json and text; parity is in test_diff_status."""
+"""The status CLI: always exits 0, read-only, json and text."""
 import json
 import os
 

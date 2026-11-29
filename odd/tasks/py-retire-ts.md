@@ -1,0 +1,142 @@
+# Python v10 Phase 8.5: retire legacy TS/JS
+Objective: make the repository 100% Python as Phase 8.5 of `docs/roadmap-v10-python.md` defines, including the Phase 8 items deferred here. Branch: `feat/py-retire-ts` (base `570a47a`). Delivery: `single-pr`. Runner: `uv run pytest` (node-free at the end).
+
+## Specs
+- **S1** Roadmap Phase 8.5, verbatim. Goal: "The repo is 100% Python: zero TS/JS and no node dependency." Scope: "Port the contract suite (`plugins/odd-claude/src/contract/`, TS node:test) to pytest, keeping test names and assertions." / "Port `bench/` to Python." / "Delete every TS/JS source, `package.json` and lockfiles, `node_modules`, `.mjs` scripts, `tsconfig*` and `dist/`." / "Remove every node dependency from docs, CI-less release scripts and payload text." Open item: "The v9 differential oracle (`tests/lib/v9_oracle.py`) and the `test_diff_*` tests that call node are retired or frozen to recorded outputs. Decide in this phase." (decided in L2). Exit criteria: "`git ls-files` shows no `*.ts`, `*.tsx`, `*.js`, `*.mjs`, `*.cjs`, `package.json`." / "The pytest contract suite passes." / "The full test suite runs with no `node` on PATH." Deferred from Phase 8 (`odd/tasks/py-release-v10.md` S1, L2, L5, S5(d)), verbatim: "Move to the new root; remove committed `dist/`." / "bench drives the Python implementation black-box (the eval's `dist` import is replaced)." / `hooks/hooks.json` (the v9 plugin-mode file, retired with TS in 8.5). Decisions L2-L5 below shape it. Check: each item below maps to S2-S8.
+- **S2** Payload root move: `git mv` the payload items (`PAYLOAD_ITEMS` in `src/odd_claude/installer/payload.py`: agents, workflows, skills, claude-md, rules, output-styles, support, hooks, statusline) from `plugins/odd-claude/` to repo-root `payload/` (roadmap layout); `plugins/odd-claude/README.md` -> `docs/manual.md`, `NOTICE` -> repo root, `assets/sounds` moves to repo-root `assets/sounds` (kept, not installed, as today). Update every code literal (`src/odd_claude/lib/root.py` `module_root`, `installer/orchestrate.py` source resolution incl. the 8.5 shortcut, `review/runner.py` agents dir, `lib/version.py`/`plugin_version` parents logic kept consistent, `scripts/release_payload.py` SOURCE, `scripts/check_naming.py` default), all Python test path literals, `.gitignore`. `payload/hooks/hooks.json` keeps events, matchers, timeouts and async; its `command` strings no longer name node (`odd-claude hook <Event>` or the installer's v10 form; the installer rewrites them anyway). Check: no `plugins/odd-claude` literal in `src/`, `scripts/`, `tests/` (a conformance test); a pytest test in `tests/installer/` runs `odd-claude install --source <repo>` in a sandbox HOME and asserts the staged version dir holds every `PAYLOAD_ITEMS` entry; a pytest test in `tests/release/` builds the bundle with `scripts/release_payload.py` and asserts the tarball file list equals the base commit `570a47a` list with only the source prefix changed (the expected list is stored as a fixture captured at T4 start).
+- **S3** Contract suite ported to pytest under `tests/contract/`, keeping test names and assertions (roadmap), driving the Python implementation black-box as `ODD_IMPL=py` does today (`impl.testkit.ts` PY_ENTRIES). TS-only cases (dist drift, npm build, `package.json`/`plugin.json`/`marketplace.json` edits, kill-preload TS seam) are dropped with a reason, their py variants kept; frozen schemas and canonical copies ported; fixtures in `test-fixtures/contracts` and `test-fixtures/review` kept (the JS recorder `capture.mjs` deleted). Check: `uv run pytest tests/contract` passes; the mapping lives in `docs/contracts/test-mapping.md` (rewritten for the pytest contract suite) and a conformance test asserts every TS contract test name at base `570a47a` (88 = 84 + 4 py variants, listed in a fixture captured at T2 start) appears in the table with a pytest test or `dropped: <reason>`.
+- **S4** bench ported to Python (D1, roadmap), driving the Python implementation black-box (`odd-claude hook <Event>`, `odd-claude mcp review`, `odd-claude install --source <repo>` in a sandbox) instead of importing `dist/`. Preserve the `odd-claude.bench-result/v1`, `odd-claude.bench-comparison/v1` and `odd-claude.eval-run/v1` schemas, `report.md`, the journeys (23 defs), subjects (odd, oracle), compare/report, eval runner and CLI commands (document the new invocations). The Node-specific hook import-phase metric (`hookphase.ts`) is redefined for Python (L8): black-box startup time of `odd-claude hook <Event>` plus import time via `python -X importtime` where available, under a new metric name documented in `docs/bench.md`; old Node figures are marked not comparable. Eval task repos stay JS data (L3). No model calls in tests. Check: `uv run pytest tests/bench` exits 0; `uv run python -m bench compare docs/bench/baseline-2026-11-21/odd.json docs/bench/baseline-2026-11-21/oracle.json` (or the ported equivalent command, named in `docs/bench.md`) exits 0 and writes a valid comparison; `docs/bench.md` documents every new invocation and a `tests/conformance/test_readme.py`-style test asserts each documented `python -m bench ...` command parses; the new metric name appears in `report.md` output and `docs/bench.md`.
+- **S5** v9 oracle retired (decision L2): delete `tests/lib/v9_oracle.py`, every `test_diff_*` and every other test or helper that runs node or `plugins/odd-claude/dist` (clikit/hookkit/mcp conftest v9 paths, inline JS in tests); keep Python unit and contract coverage; tests that need a v9 layout (migration, rollback to v9) use fake v9 dirs without node. Check: grep finds no `node`/`dist/` invocation in `tests/`; per removed diff file, the Log lists the Python unit test file that covers the same module.
+- **S6** Delete legacy TS/JS: `plugins/odd-claude/` entirely (src, dist, tui, `scripts/*.mjs`, `package*.json`, `tsconfig*`), root `package.json`, bench TS, `spikes/` (L3), `test-fixtures/contracts/capture.mjs`; `docs/contracts/test-mapping.md` TS-only rows updated or the doc retired; `scripts/install.sh` (v9) replaced by the v10 script renamed from `scripts/install-v10.sh` (L4), with its tests, README and messages updated; `scripts/tests/installer-e2e.sh` ported to pytest or deleted with reason; `.gitignore` node entries removed. Exempt (L3): the exact file `payload/workflows/odd-4r-review.js` (Claude Code workflow format) and the exact dirs `bench/eval-tasks/`, `bench/eval-tasks-hard/` (task data). Check: `tests/conformance/test_no_legacy_js.py` asserts `git ls-files` has no `*.ts *.tsx *.js *.mjs *.cjs package.json package-lock.json tsconfig*.json` outside the exempt paths; the test asserts the exact paths `payload/workflows/odd-4r-review.js`, `bench/eval-tasks/`, `bench/eval-tasks-hard/`.
+- **S7** No node in docs, scripts and payload text: README, `docs/manual.md`, `docs/bench.md`, `docs/eval/`, `docs/contracts/`, roadmap status notes; payload text (re-check the Phase 8 S5(d) exemptions: `skills/tui-design/references/visual-loop.md` stays as project-side if still accurate, and the Log says why). Check: `tests/conformance/test_no_node_text.py` extended to `docs/` and README with an explicit allowlist (history sections, v9 rollback notes).
+- **S8** Exit criteria from the roadmap, verbatim: "`git ls-files` shows no `*.ts`, `*.tsx`, `*.js`, `*.mjs`, `*.cjs`, `package.json`." (with the L3 exemptions: the exact workflow file and eval task dirs named in S6), "The pytest contract suite passes.", "The full test suite runs with no `node` on PATH." Check: `env PATH=<PATH without node dirs> uv run pytest` exits 0, recorded in the Log.
+
+## Tasks
+- T1 | S5 | done | odd-worker (retire the oracle and node-calling tests) | Risk: item 6 (removed tests could drop coverage) -> odd-verify; done when: grep finds no node/dist invocation in `tests/` and `uv run pytest` exits 0 | commit: `792da3e`, correction `3ffa3a7`
+- T2 | S3 | done | odd-worker (`tests/contract` pytest port) | Risk: item 6 (a dropped assertion goes unnoticed) -> odd-verify; done when: `uv run pytest tests/contract` exits 0 and the conformance test shows the mapping covers every TS case; payload files are referenced only through `odd_claude.lib.root.module_root()` (or the installer's source resolution), never a `plugins/odd-claude` or `payload/` literal | commit: `3739478`
+- T3 | S4 | done | odd-worker, possibly two units (bench core/journeys/compare/report; eval runner) | Risk: item 3 (bench-result/v1, bench-comparison/v1, eval-run/v1 schemas and committed baselines) -> odd-verify; the `--compare` baseline check guards it; done when: `uv run pytest tests/bench` exits 0 and the compare command validates the committed baselines; payload files are referenced only through `odd_claude.lib.root.module_root()` (or the installer's source resolution), never a `plugins/odd-claude` or `payload/` literal | commit: `7e8429f`, fix `4ab4310`
+- T4 | S2 | done | odd-worker after T1 (shares test files) | Risk: item 5 (installer source resolution, release script), item 3 (payload paths consumed by install and update) -> odd-verify; done when: `uv run pytest` exits 0, sandbox install from a checkout and from a built bundle work, no `plugins/odd-claude` literal in `src/`, `scripts/`, `tests/`, `test -f docs/manual.md && test -f NOTICE && test ! -e plugins/odd-claude/README.md`, and no edits needed in tests/contract or bench | commit: `5f98f94`
+- T5 | S6, S8 | done | odd-worker after T1-T4 | Risk: item 5 (published bootstrap `scripts/install.sh` changes to v10), item 3 (the command people already use) -> odd-verify; done when: `tests/conformance/test_no_legacy_js.py` passes and `uv run pytest` passes with no node on PATH | commit: `24672e8`, correction `78d1a34`
+- T6 | S7 | done | odd-worker after T5 | Risk: none (text and conformance test only); done when: the extended `tests/conformance/test_no_node_text.py` passes | commit: `f2bcf8a`, `76f9cd7`
+- T7 | S1-S8 | done | parent seam (full pytest with and without node on PATH) plus the review lane per work-unit commit under the standing consent (L6) | Risk: item 6 (final proof of the whole removal); done when: `uv run pytest` exits 0; `env PATH=<PATH with node dirs removed> uv run pytest` exits 0; `uv run pytest tests/conformance/test_no_legacy_js.py` exits 0; lineage ids in the Log; no open blocker | commit: (no commit; seam and review)
+- T8 | S2 | done | odd-worker (module_root() for an installed venv: resolve the payload dir of the active version so the review runner agents dir, skill registry and consent work in an installed v10) | Risk: item 3 (shared root used by review runner, skill registry, consent) -> odd-verify; done when: a test with an installed-layout venv resolves agents under the version dir and `uv run pytest tests/lib tests/review` exits 0 | commit: `74dd373`, correction `4548308`
+
+Route: Coordinator ON, every write is an odd-worker. T1, T2, T3 are independent units with disjoint edit surfaces and launch together (parallelism); T4 runs after T1 (shared test files); T5 runs after T1-T4; T6 runs after T5. T2 and T3 reference payload files only through `odd_claude.lib.root.module_root()` (or the installer's source resolution), never a `plugins/odd-claude` or `payload/` literal, so T4's move needs no edits in their files. Out of scope: publishing the v10.0.0 GitHub release; new features.
+
+## Log
+- L1 (2026-11-29): "Fase 8.5" (answer to "¿Cuál hago primero?" after PR #77 merged as `570a47a`; options were publishing the v10.0.0 release or Phase 8.5).
+- L2 (2026-11-29): v9 oracle: "Retirarlos (Recommended)" (question: "Hay unos 88 archivos test_diff_* que comparan la salida de Python contra v9 ejecutando node (el oráculo v9). Sin node ya no pueden correr. No existe ningún mecanismo para grabar las salidas de v9. ¿Qué hago con ellos?"; option text: "Se borran el oráculo y los test_diff_*. La cobertura queda en los tests unitarios de Python y en la suite de contrato portada a pytest. v10 ya se separó a propósito de v9 en varios textos, así que la paridad byte a byte ya cumplió su función en la migración.").
+- L3 (2026-11-29): Remaining JS: "Exentos + borrar spikes (Recommended)" (question: "El criterio de la 8.5 pide cero archivos .js/.ts en el repo. Pero hay JS que no es código del proyecto: el workflow odd-4r-review.js (Claude Code exige que los workflows sean JS), unos 194 archivos de repos JS que bench le da a los agentes como tareas de evaluación, y unos 12 spikes viejos. ¿Cómo los trato?"; option text: "El workflow y las tareas de evaluación quedan como excepciones documentadas (son formato de Claude Code y datos de prueba). Los spikes se borran. El test del criterio excluye explícitamente esas dos rutas.").
+- L4 (2026-11-29): Installer name: "install.sh pasa a ser v10 (Recommended)" (question: "Hoy existen scripts/install.sh (instalador v9, pide node) y scripts/install-v10.sh (el nuevo). v10 todavía no se publicó, así que nadie usa install-v10.sh aún. ¿Qué nombre queda?"; option text: "El script v10 toma el nombre install.sh y se borra el instalador v9; el comando que la gente ya conoce instala v10. README y tests se actualizan. Quien quiera v9 usa la release v9.2.0.").
+- L5 (2026-11-29): Bench port follows D1 ("bench is ported to Python", roadmap Phase 8.5) and Phase 8 L5 (deferred black-box); not re-asked.
+- L6 (2026-11-29): Standing review consent: "Sí, consentimiento" (question: "¿Me das consentimiento permanente para revisar los commits de unidad de trabajo de la rama feat/py-retire-ts (Fase 8.5), hasta 3 pasadas cada uno (1 revisión + 2 correcciones)?"); covers the work-unit commit candidates of `feat/py-retire-ts` only.
+- L7 (2026-11-29): Mapping (four explorers): ~589 tracked TS/JS-family files: ~270 v9 implementation/build (`plugins/odd-claude` src, dist, tui, configs), ~44 bench harness TS (~3.2k source + ~2.3k spec lines, no npm deps), ~194 eval task data files, ~12 spikes, 1 payload workflow JS. Contract suite: 17 specs, 84 tests (+4 py variants), 8 testkits, ~3.3k lines, all process-level black-box. ~88 `test_diff_*` files plus clikit/hookkit/mcp conftest/inline JS call node; no recorder exists. Payload move: ~8 code/script files and ~25 Python test files hold `plugins/odd-claude` literals; `hooks/hooks.json` is read by the v10 installer (data kept, commands node-specific); `module_root()` and `plugin_version()` both use `parents[3]` (change together).
+- L8 (2026-11-29): Hook startup metric: "Redefinirla para Python (Recommended)" (question: "Bench tiene una métrica de arranque de hooks (hookphase) que mide las fases de importación del build de Node (dist/hooks/lazy.js). En Python esas fases no existen igual. ¿Qué hago con esa métrica al portar bench?"; option text: "Se mide el arranque del hook Python como caja negra (tiempo total de `odd-claude hook <Event>`, y si se puede el tiempo de importación con -X importtime), con un nombre nuevo, documentado en docs/bench.md; las cifras viejas de Node no son comparables.").
+- L9 (2026-11-29): Plan check: 10 findings; F3 asked (L8); F1, F2, F6, F7, F10 checks made runnable; F4 assets kept at repo root; F5 exemption narrowed to the exact workflow file and eval task dirs; F8 T2/T3 use `module_root()`; F9 T3 Risk item 3.
+- L10 (2026-11-29): T1 deleted-file -> covering-test mapping:
+  - tests/cli/test_diff_background_subagents.py -> tests/cli/test_background_subagents.py
+  - tests/cli/test_diff_cli_edges.py -> tests/cli/test_cli_edges.py (new)
+  - tests/cli/test_diff_codegraph_trust.py -> tests/cli/test_codegraph_trust.py
+  - tests/cli/test_diff_codegraph_warm.py -> tests/cli/test_codegraph_warm.py
+  - tests/cli/test_diff_coordinator.py -> tests/cli/test_coordinator.py
+  - tests/cli/test_diff_doctor.py -> tests/cli/test_doctor.py
+  - tests/cli/test_diff_payload_lines.py -> per-command files tests/cli/test_{background_subagents,coordinator,profiles,scratch,stats,retro,setup,tasks}.py
+  - tests/cli/test_diff_profiles.py -> tests/cli/test_profiles.py
+  - tests/cli/test_diff_retro.py -> tests/cli/test_retro.py
+  - tests/cli/test_diff_scratch.py -> tests/cli/test_scratch.py
+  - tests/cli/test_diff_setup.py -> tests/cli/test_setup.py
+  - tests/cli/test_diff_setup_mkdir.py -> tests/cli/test_setup_errors.py + tests/lib/test_setup_fs_guards.py (new, mkdir errno/leaf path)
+  - tests/cli/test_diff_skill_registry.py -> tests/cli/test_skill_registry.py
+  - tests/cli/test_diff_stats.py -> tests/cli/test_stats.py
+  - tests/cli/test_diff_status.py -> tests/cli/test_status.py
+  - tests/cli/test_diff_tasks.py -> tests/cli/test_tasks.py
+  - tests/hooks/test_diff_inputs.py -> tests/hooks/test_degenerate_inputs.py (new) + test_fail_open.py + test_run.py
+  - tests/hooks/test_diff_lifecycle.py -> tests/hooks/test_lifecycle.py
+  - tests/hooks/test_diff_post_tool_use.py -> tests/hooks/test_post_tool_use.py
+  - tests/hooks/test_diff_pre_tool_use.py -> tests/hooks/test_degenerate_inputs.py (new) + tests/hooks/test_notice_order.py (new) + tests/lib/test_advisory_notices.py
+  - tests/hooks/test_diff_run.py -> tests/hooks/test_run.py
+  - tests/hooks/test_diff_session_end.py -> tests/hooks/test_session_end.py
+  - tests/hooks/test_diff_session_start.py -> tests/hooks/test_session_start.py
+  - tests/hooks/test_diff_stop.py -> tests/hooks/test_stop.py
+  - tests/hooks/test_diff_stop_failure.py -> tests/hooks/test_stop_failure.py
+  - tests/hooks/test_diff_subagents.py -> tests/lib/test_subagents.py (cap test) + tests/hooks/test_fail_open.py
+  - tests/hooks/test_diff_user_prompt_submit.py -> tests/hooks/test_run.py + test_lifecycle.py + tests/lib/test_context.py + tests/hooks/test_notice_order.py (new)
+  - tests/installer/test_diff_files.py -> tests/installer/test_files.py
+  - tests/installer/test_diff_orchestrate.py -> tests/installer/test_orchestrate.py
+  - tests/installer/test_diff_pure.py -> tests/installer/test_core.py + test_files.py + test_claude_md.py + test_payload.py
+  - tests/installer/test_diff_settings.py -> tests/installer/test_{claude_ai,statusline,builtin_plugins,deps,hooks_config,managed_settings}.py
+  - tests/installer/test_diff_update.py -> tests/installer/test_update.py
+  - tests/lib/test_diff_advisory_notices.py -> tests/lib/test_advisory_notices.py
+  - tests/lib/test_diff_agent_status.py -> tests/lib/test_agent_status.py
+  - tests/lib/test_diff_background_subagents.py -> tests/lib/test_background_subagents.py
+  - tests/lib/test_diff_codegraph.py -> tests/lib/test_codegraph.py
+  - tests/lib/test_diff_codegraph_trust.py -> tests/lib/test_codegraph_trust.py
+  - tests/lib/test_diff_context.py -> tests/lib/test_context.py
+  - tests/lib/test_diff_context_backstop.py -> tests/lib/test_context_backstop.py
+  - tests/lib/test_diff_deny_profile.py -> tests/lib/test_deny_profile.py
+  - tests/lib/test_diff_doctor.py -> tests/lib/test_doctor.py
+  - tests/lib/test_diff_exploration_budget.py -> tests/lib/test_exploration_budget.py
+  - tests/lib/test_diff_feature_doc.py -> tests/lib/test_feature_doc.py
+  - tests/lib/test_diff_profiles.py -> tests/lib/test_profiles.py
+  - tests/lib/test_diff_quota.py -> tests/lib/test_quota.py
+  - tests/lib/test_diff_retro.py -> tests/lib/test_retro.py
+  - tests/lib/test_diff_root.py -> tests/lib/test_root.py
+  - tests/lib/test_diff_session_integrations.py -> tests/lib/test_session_integrations.py
+  - tests/lib/test_diff_setup.py -> tests/lib/test_setup.py
+  - tests/lib/test_diff_setup_fs.py -> tests/lib/test_setup.py + test_setup_safety.py + tests/lib/test_setup_fs_guards.py (new: dangling symlink, read-only, mkdir errno, symlink loop)
+  - tests/lib/test_diff_skill_registry.py -> tests/lib/test_skill_registry.py
+  - tests/lib/test_diff_state.py -> tests/lib/test_state.py
+  - tests/lib/test_diff_stats.py -> tests/lib/test_stats.py
+  - tests/lib/test_diff_stats_coercion.py -> tests/lib/test_stats_coercion.py (new)
+  - tests/lib/test_diff_status.py -> tests/lib/test_status.py
+  - tests/lib/test_diff_subagents.py -> tests/lib/test_subagents.py
+  - tests/lib/test_diff_system.py -> tests/lib/test_system.py
+  - tests/lib/test_diff_terminal.py -> tests/lib/test_terminal.py
+  - tests/lib/test_diff_transcript_path.py -> tests/lib/test_transcript_path.py
+  - tests/lib/test_diff_transcript_tail.py -> tests/lib/test_transcript_tail.py
+  - tests/lib/test_diff_version.py -> tests/lib/test_version.py
+  - tests/mcp/test_diff_review_server.py -> tests/mcp/test_review_server.py
+  - tests/review/test_diff_ack.py -> tests/review/test_ack.py
+  - tests/review/test_diff_artifact.py -> tests/review/test_artifact.py
+  - tests/review/test_diff_boot_id.py -> tests/review/test_boot_id.py
+  - tests/review/test_diff_canonical.py -> tests/review/test_canonical.py
+  - tests/review/test_diff_capture.py -> tests/review/test_capture.py
+  - tests/review/test_diff_capture_mixed.py -> tests/review/test_capture.py (mixed v9/py interop: obsolete: v9 interop)
+  - tests/review/test_diff_consent.py -> tests/review/test_consent.py
+  - tests/review/test_diff_contract.py -> tests/review/test_contract.py
+  - tests/review/test_diff_due.py -> tests/review/test_due.py
+  - tests/review/test_diff_gate.py -> tests/review/test_gate.py
+  - tests/review/test_diff_lineage.py -> tests/review/test_lineage.py
+  - tests/review/test_diff_lock.py -> tests/review/test_lock.py
+  - tests/review/test_diff_machine_id.py -> tests/review/test_machine_id.py
+  - tests/review/test_diff_mode.py -> tests/review/test_mode.py
+  - tests/review/test_diff_procs.py -> tests/review/test_lock_race.py + test_lock.py (v9/py interop: obsolete: v9 interop)
+  - tests/review/test_diff_reviewer_model.py -> tests/review/test_reviewer_model.py
+  - tests/review/test_diff_risk.py -> tests/review/test_risk.py
+  - tests/review/test_diff_run.py -> tests/review/test_run.py
+  - tests/review/test_diff_runner.py -> tests/review/test_runner.py
+  - tests/review/test_diff_schema.py -> tests/review/test_schema.py
+  - tests/review/test_diff_snapshot.py -> tests/review/test_snapshot.py
+  - tests/review/test_diff_start.py -> tests/review/test_start.py
+  - tests/review/test_diff_state.py -> tests/review/test_state.py
+  - tests/review/test_diff_status.py -> tests/review/test_status.py
+  - tests/review/test_diff_store.py -> tests/review/test_store.py
+  - tests/review/test_diff_start_race.py -> tests/review/test_start_race.py (new, py-only)
+  - tests/lib/v9_oracle.py -> obsolete: v9 interop (the oracle itself)
+  - tests/lib/test_v9_oracle.py -> obsolete: v9 interop (tested the oracle)
+  - tests/lib/test_norm_prog.py -> obsolete: v9 interop (norm_prog helper removed)
+  - tests/mcp/test_tools_list_parity.py -> tests/mcp/test_tools_list_snapshot.py (new, fixture tests/mcp/fixtures/tools-list.json) + tests/mcp/test_review_server.py
+  - tests/mcp/test_cross_impl_transaction.py -> obsolete: v9 interop (transactions covered by tests/review/test_start.py, test_capture.py, test_lock_race.py)
+  - New gap tests: tests/cli/test_cli_edges.py, tests/hooks/test_degenerate_inputs.py, tests/hooks/test_notice_order.py, tests/lib/test_stats_coercion.py, tests/lib/test_setup_fs_guards.py, tests/review/test_start_race.py, tests/mcp/test_tools_list_snapshot.py.
+- L11 (2026-11-29): Commits so far: T2 `3739478`, T1 retire-oracle commit + correction (setup guards, tools/list snapshot, notice order, L10 mapping), T3 `7e8429f` + bench fix (missing v1 fields, uv cache passthrough), T4 payload move commit, T5 retire-legacy commit. Parent mistakes fixed: two commits had swept another writer's staged `git rm`/`git mv`; redone with `git reset --soft` and `git commit --only`.
+- L12 (2026-11-29): Verifies: T1 unmet then fixed (setup_fs deny-profile guards untested -> tests/lib/test_setup_fs_guards.py; mapping L10); T3 unmet then fixed (B1 missing-vs-null v1 fields, B2 UV_CACHE_DIR ignored and the real uv cache written once by a test; B3 report wording "runtime"/"CLI processes" kept by parent decision, S7); T4 met for code, docs links blocker -> T6; advisory: `module_root()` points to a nonexistent dir inside an installed venv (pre-existing) -> T8. T3's worker ran the real `claude` binary once in a sandbox HOME (installer `mcp get/add` only, no model call).
+- L13 (2026-11-29): Verifies: T5 unmet then fixed (persisted-formats.md had dropped the `<dataDir>` and safe_segment definitions; install.sh lost mode 100755; added the v9-only release test and a case-insensitive legacy matcher test) in 78d1a34. T8 unmet then fixed (own-plugin skill rows duplicated the installed user skills with unresolved placeholders; the own `odd-claude` row is now listed only when CLAUDE_PLUGIN_ROOT is set) in 4548308, rechecked on a real sandbox install (14 user rows, 0 plugin rows). The 7 earlier no-node skips were the uv-gated tests, because uv and node share /opt/homebrew/bin.
+- L14 (2026-11-29): T7 seam at 4548308. The full `uv run pytest` gave 2466 passed, 1 xfailed, and 1 failure: `test_install_script.py::test_interrupt_during_build_restores_the_previous_dir[2]`, which is load-sensitive and passed 3/3 alone. The no-node run (a clean clone, PATH holding only uv, git and python3.14 plus /usr/bin and /bin) gave 2466 passed, 1 xfailed, 1 failed (`test_doc_links`, links into the gitignored `upstream/`), fixed in 76f9cd7 and passing in a copy without `upstream/`.
+- L15 (2026-11-29): T7 review lane under the standing consent (L6), all approved:
+  - T2 `review-5e576d8a126a704e`
+  - T1 correction `review-336da37a3bdf562c`
+  - T3, as two slice commits with the same final tree: source `review-e70f37ec0d069b9e`, tests `review-b362953028c19d5f`
+  - T6+T8+corrections (24672e8..4548308) `review-89692ef447b3649f`
+
+  Not reviewed, because the evidence exceeds the 786432-byte reviewer budget (deletion or move dominated; independently verified instead): T1 `792da3e`, T4 `5f98f94`, T5 `24672e8`. 76f9cd7 (two doc lines) was not reviewed.
+- L16 (2026-11-29): Open before release: merging the v10 `scripts/install.sh` to main before v10.0.0 is published breaks the published one-liner (latest release is v9.2.0; it fails without writing anything). Publish order is the user's decision.

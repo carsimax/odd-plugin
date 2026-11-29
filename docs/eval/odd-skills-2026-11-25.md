@@ -1,6 +1,6 @@
 # odd-skills eval (POC measurement), 2026-11-25
 
-Runner and design: [README](README.md). Previous round (plugin arms, same 6 tasks): [hard tasks](hard-2026-11-25.md). Distribution under test: [`odd-skills/`](../../odd-skills/README.md) at commit f7424b8 (payload 053d6b6). Raw data: [`odd-skills-2026-11-25/opus-runs.jsonl`](odd-skills-2026-11-25/opus-runs.jsonl), [`sonnet-runs.jsonl`](odd-skills-2026-11-25/sonnet-runs.jsonl) (36 records each), runner reports [`opus-report.md`](odd-skills-2026-11-25/opus-report.md), [`sonnet-report.md`](odd-skills-2026-11-25/sonnet-report.md). Task descriptions: [`bench/eval-tasks-hard/README.md`](../../bench/eval-tasks-hard/README.md). Raw streams are not in git.
+Runner and design: [README](README.md). Previous round (plugin arms, same 6 tasks): [hard tasks](hard-2026-11-25.md). Distribution under test: `odd-skills/` (since moved to its own repository) at commit f7424b8 (payload 053d6b6). Raw data: [`odd-skills-2026-11-25/opus-runs.jsonl`](odd-skills-2026-11-25/opus-runs.jsonl), [`sonnet-runs.jsonl`](odd-skills-2026-11-25/sonnet-runs.jsonl) (36 records each), runner reports [`opus-report.md`](odd-skills-2026-11-25/opus-report.md), [`sonnet-report.md`](odd-skills-2026-11-25/sonnet-report.md). Task descriptions: [`bench/eval-tasks-hard/README.md`](../../bench/eval-tasks-hard/README.md). Raw streams are not in git.
 
 ## Conclusion
 

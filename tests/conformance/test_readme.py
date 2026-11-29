@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ROOT_README = ROOT / "README.md"
-PLUGIN_README = ROOT / "plugins" / "odd-claude" / "README.md"
+PLUGIN_README = ROOT / "docs" / "manual.md"
 # The S8 sections, identified by heading (level-2 sections run to the next level-2 heading).
 S8_SECTIONS = {
     ROOT_README: ["Quick path"],

@@ -1,4 +1,4 @@
-"""scripts/check_naming.py through its CLI (port of plugins/odd-claude/scripts/check-naming.mjs: same messages and exit codes)."""
+"""scripts/check_naming.py through its CLI (port of the retired TS check-naming script: same messages and exit codes)."""
 import shutil
 import subprocess
 import sys
@@ -67,17 +67,3 @@ def test_workflows_files_are_reported(tmp_path):
 
 def test_skipped_dirs_are_not_scanned(tmp_path):
     assert check(tmp_path, {"node_modules/x.js": f"{G}-x\n", ".git/c": f"{G}-x\n", "package-lock.json": f"{G}-x\n"}).returncode == 0
-
-
-@pytest.mark.skipif(shutil.which("node") is None, reason="needs node for the TS twin")
-def test_python_port_matches_the_ts_twin_byte_for_byte(tmp_path):
-    root = tmp_path / "p"
-    put(root, "skills/x/SKILL.md", f"line {G}-ai\nTelemetry here\n  odd-claude:odd-worker  \nmcp__plugin_odd-claude_x\nok {G}_ odd-check: allow\n")
-    put(root, "src/a.ts", f"odd-claude:foo is out of scope\n{G.upper()}_X\n")
-    put(root, "agents/a.md", "mcp__plugin_odd-claude_z\n")
-    put(root, "README.md", "odd-claude:x\n")
-    for skipped in ("node_modules/m.js", ".claude-plugin/types/t.d.ts", "LICENSE", "NOTICE.txt", "scripts/check-naming.mjs"):
-        put(root, skipped, f"{G}-\n")
-    ts = subprocess.run(["node", str(REPO / "plugins/odd-claude/scripts/check-naming.mjs"), str(root)], capture_output=True, text=True)
-    py = subprocess.run([sys.executable, str(REPO / "scripts/check_naming.py"), str(root)], capture_output=True, text=True)
-    assert (py.returncode, py.stdout, py.stderr) == (ts.returncode, ts.stdout, ts.stderr) and py.returncode == 1

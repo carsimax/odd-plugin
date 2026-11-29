@@ -16,7 +16,7 @@ from odd_claude.installer.manifest import sha256
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SRC = os.path.join(REPO, "src")
-PAYLOAD = os.path.join(REPO, "plugins", "odd-claude")
+PAYLOAD = os.path.join(REPO, "payload")
 PAYLOAD_ITEMS = ("agents", "workflows", "skills", "claude-md", "rules", "output-styles", "support", "hooks", "statusline")
 
 pytestmark = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is needed for the source install")
@@ -85,7 +85,7 @@ def uv_env():
 
 
 def make_checkout(base, name: str, version: str) -> str:
-    """A local copy of the v10 source (`pyproject.toml`, `src/odd_claude`, the payload dirs flat next to it) at `version`, so `--source` builds a real wheel without touching the repository."""
+    """A local copy of the v10 source (`pyproject.toml`, `src/odd_claude`, the payload under `payload/`) at `version`, so `--source` builds a real wheel without touching the repository."""
     root = os.path.join(str(base), name)
     os.makedirs(os.path.join(root, "src"))
     with open(os.path.join(REPO, "pyproject.toml"), encoding="utf-8") as f:
@@ -94,7 +94,7 @@ def make_checkout(base, name: str, version: str) -> str:
         f.write(re.sub(r'^version = ".*"$', f'version = "{version}"', text, count=1, flags=re.M))
     shutil.copytree(os.path.join(SRC, "odd_claude"), os.path.join(root, "src", "odd_claude"), ignore=shutil.ignore_patterns("__pycache__"))
     for item in PAYLOAD_ITEMS:
-        shutil.copytree(os.path.join(PAYLOAD, item), os.path.join(root, item))
+        shutil.copytree(os.path.join(PAYLOAD, item), os.path.join(root, "payload", item))
     return root
 
 
@@ -105,7 +105,7 @@ def make_release_dir(base, checkout: str, version: str) -> str:
     os.makedirs(stage)
     os.makedirs(d)
     for item in PAYLOAD_ITEMS:
-        shutil.copytree(os.path.join(checkout, item), os.path.join(stage, item))
+        shutil.copytree(os.path.join(checkout, "payload", item), os.path.join(stage, item))
     subprocess.run(["tar", "-czf", os.path.join(d, payload_asset(version)), "-C", os.path.dirname(stage), payload_top_dir(version)], check=True)
     subprocess.run(["uv", "build", "--wheel", "--out-dir", d, checkout], check=True, capture_output=True, env={**os.environ, "UV_CACHE_DIR": os.environ.get("UV_CACHE_DIR", "")} if os.environ.get("UV_CACHE_DIR") else None)
     assert os.path.exists(os.path.join(d, wheel_asset(version)))

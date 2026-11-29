@@ -25,12 +25,12 @@ def put(root: Path, rel: str, body: str, mode: int = 0o644) -> Path:
 
 
 def make_layout(base: Path, scripts=("release_payload.py", "bump_version.py")) -> Path:
-    """`<base>/repo/scripts/<script>` copies, a small fake payload under `plugins/odd-claude/`, and a pyproject."""
+    """`<base>/repo/scripts/<script>` copies, a small fake payload under `payload/`, and a pyproject."""
     root = base / "repo"
     for s in scripts:
         (root / "scripts").mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / "scripts" / s, root / "scripts" / s)
-    plugin = root / "plugins" / "odd-claude"
+    plugin = root / "payload"
     put(plugin, "agents/odd-worker.md", "worker ${CLAUDE_PLUGIN_ROOT}\n")
     put(plugin, "support/a/b.md", "doc\n")
     put(plugin, "hooks/run.sh", "#!/bin/sh\n", 0o755)

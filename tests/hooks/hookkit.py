@@ -1,10 +1,8 @@
 """Shared helpers of the hook tests (Phase 4): in-process dispatch against a sandboxed data dir, spawning the Python entry
-(`python -m odd_claude.hooks.run <Event>`) and the compiled v9 entry (`node plugins/odd-claude/dist/hooks/run.js <Event>`) on identical
-sandboxed state, git fixtures, and a normalizer for comparing two data dirs. Nothing here touches the real HOME, `~/.claude` or the real data dir."""
+(`python -m odd_claude.hooks.run <Event>`) on sandboxed state, git fixtures, and a normalizer for data dirs. Nothing here touches the real HOME, `~/.claude` or the real data dir."""
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -14,12 +12,8 @@ from odd_claude.hooks.run import run_hook
 from odd_claude.lib.state import StateOptions
 
 from lib.conftest import ROOT as REPO_ROOT
-from lib.conftest import norm_prog
 
 SRC = REPO_ROOT / "src"
-V9_RUN = REPO_ROOT / "plugins" / "odd-claude" / "dist" / "hooks" / "run.js"
-V9_CLI = REPO_ROOT / "plugins" / "odd-claude" / "dist" / "cli"
-needs_v9 = pytest.mark.skipif(shutil.which("node") is None or not V9_RUN.is_file(), reason="node or plugins/odd-claude/dist/hooks/run.js missing")
 
 #: The env of an in-process hook call (never the real one): no skill-registry refresh and no codegraph warm-up are launched.
 SAFE_ENV = {"CLAUDE_PLUGIN_ROOT": "/r/odd", "ODD_CLAUDE_NO_SKILL_REGISTRY": "1", "ODD_CLAUDE_NO_CODEGRAPH_WARMUP": "1"}
@@ -87,10 +81,6 @@ def run_py(event: str, stdin: str, env: dict, cwd=None, timeout: float = 60) -> 
     return subprocess.run([sys.executable, "-m", "odd_claude.hooks.run", event], input=stdin, capture_output=True, text=True, encoding="utf-8", env=env, cwd=cwd, timeout=timeout)
 
 
-def run_v9(event: str, stdin: str, env: dict, cwd=None, timeout: float = 60) -> subprocess.CompletedProcess:
-    return subprocess.run(["node", str(V9_RUN), event], input=stdin, capture_output=True, text=True, encoding="utf-8", env=env, cwd=cwd, timeout=timeout)
-
-
 _ISO = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$")
 
 
@@ -127,7 +117,7 @@ def tree(data) -> dict:
 
 
 class Sandbox:
-    """One of the two sides of a differential: its own dirs under `base`, identical layout (`data`, `home`, `work`)."""
+    """A sandbox of its own dirs under `base`: `data`, `home` and `work`."""
 
     def __init__(self, base: Path, name: str):
         self.base = base / name
@@ -136,56 +126,3 @@ class Sandbox:
         self.work = self.base / "work"
         for d in (self.home, self.work):
             d.mkdir(parents=True)
-
-    def norm(self, text: str) -> str:
-        return norm_prog(text.replace(str(self.base), "<S>"))
-
-
-def same_output(event: str, stdin, tmp_path: Path, setup=None, env: dict | None = None, cwd_key: str | None = None, compare_tree: bool = True):
-    """Runs the event on v9 and on Python against two identical sandboxes; asserts equal exit code and stdout (sandbox paths masked),
-    and equal data trees. `stdin` is a str, or a callable `(sandbox) -> str` for payloads that name sandbox paths. Returns (v9, py) results."""
-    sides = []
-    for name, runner in (("v9", run_v9), ("py", run_py)):
-        sb = Sandbox(tmp_path, name)
-        if setup is not None:
-            setup(sb)
-        payload = stdin(sb) if callable(stdin) else stdin
-        r = runner(event, payload, spawn_env(sb.data, sb.home, env), cwd=sb.work)
-        sides.append((sb, r))
-    (a, ra), (b, rb) = sides
-    assert (ra.returncode, a.norm(ra.stdout)) == (rb.returncode, b.norm(rb.stdout)), f"{event}: v9 {ra.stdout!r} / py {rb.stdout!r} (py stderr: {rb.stderr[-400:]})"
-    if compare_tree and (a.data.exists() or b.data.exists()):
-        assert tree(a.data) == tree(b.data), event
-    return ra, rb
-
-
-class Duo:
-    """The two sides of a differential kept alive across several steps: each side is a Sandbox (own data dir, HOME and work dir) in which `build`
-    prepared identical state. `run` sends the same event to v9 and to Python and asserts equal exit code and stdout (sandbox paths masked)."""
-
-    def __init__(self, tmp_path: Path, build=None):
-        base = Path(os.path.realpath(tmp_path))
-        self.v9, self.py = Sandbox(base, "v9"), Sandbox(base, "py")
-        self.sides = [(self.v9, run_v9), (self.py, run_py)]
-        self.built = []
-        if build is not None:
-            self.built = [build(sb) for sb in (self.v9, self.py)]
-
-    def each(self, fn):
-        return [fn(sb) for sb in (self.v9, self.py)]
-
-    def run(self, event: str, payload, env: dict | None = None, extra_env: dict | None = None):
-        """`payload` is a dict, a str, or a callable `(sandbox_index, sandbox) -> dict | str`. Returns (exit code, stdout of v9)."""
-        outs = []
-        for i, (sb, runner) in enumerate(self.sides):
-            p = payload(i, sb) if callable(payload) else payload
-            stdin = p if isinstance(p, str) else json.dumps(p)
-            e = spawn_env(sb.data, sb.home, env)
-            e.update(extra_env or {})
-            outs.append((sb, runner(event, stdin, e, cwd=sb.work)))
-        (a, ra), (b, rb) = outs
-        assert (ra.returncode, a.norm(ra.stdout)) == (rb.returncode, b.norm(rb.stdout)), f"{event}: v9 {ra.stdout!r} / py {rb.stdout!r} (py stderr: {rb.stderr[-400:]})"
-        return ra.returncode, a.norm(ra.stdout)
-
-    def same_tree(self, what: str = ""):
-        assert tree(self.v9.data) == tree(self.py.data), what

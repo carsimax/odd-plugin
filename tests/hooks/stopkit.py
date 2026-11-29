@@ -1,4 +1,4 @@
-"""Stop-hook fixtures shared by test_stop.py and test_diff_stop.py: a repo with one commit and an optional workspace change."""
+"""Stop-hook fixtures shared by test_stop.py: a repo with one commit and an optional workspace change."""
 import json
 import os
 import subprocess

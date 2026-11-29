@@ -78,7 +78,7 @@ def test_stage_payload_rejects_a_version_that_is_not_a_plain_segment_and_writes_
 
 
 def test_stages_the_real_plugin_tree_into_a_temp_odd_home(tmp_path):
-    plugin_root = ROOT / "plugins" / "odd-claude"
+    plugin_root = ROOT / "payload"
     paths = make_home(tmp_path).paths
     stage_payload(str(plugin_root), paths, "5.3.0")
     for rel in ["agents/odd-worker.md", "output-styles/odd.md", "rules/odd-delegation.md", "rules/odd-verification.md", "rules/odd-skills.md", "support/SOURCES.md", "skills/odd-doctor/SKILL.md", "hooks/hooks.json"]:

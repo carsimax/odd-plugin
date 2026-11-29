@@ -137,3 +137,16 @@ def test_the_real_assets_install_through_the_update_path_and_the_status_line_sho
     assert not (vdir / "package.json").exists() and (vdir / "statusline" / "statusline.sh").exists()
     sl = subprocess.run(["/bin/bash", str(Path(h.paths.current_link) / "statusline" / "statusline.sh")], input='{"model":{"display_name":"M"}}', capture_output=True, text=True, env={"PATH": os.environ["PATH"], "HOME": h.home})
     assert sl.returncode == 0 and f"odd v{v}" in sl.stdout
+
+
+def test_real_payload_tarball_lists_exactly_the_files_of_base_570a47a_with_only_the_source_prefix_changed(tmp_path):
+    """The fixture is `git ls-tree -r --name-only 570a47a` of the nine PAYLOAD_ITEMS dirs under their old source dir, with that source prefix removed."""
+    expected = (Path(__file__).parent / "fixtures" / "base-570a47a-payload-files.txt").read_text().split()
+    out, v = tmp_path / "out", plugin_version()
+    r = subprocess.run([sys.executable, str(REPO / "scripts" / "release_payload.py"), "--version", v, "--bundle", str(out)], capture_output=True, text=True,
+                       env={"PATH": f"{fake_uv_bin(tmp_path)}:/usr/bin:/bin", "HOME": str(tmp_path), "FAKE_WHEEL_VERSION": v, "PYTHONPATH": str(REPO / "src")})
+    assert r.returncode == 0, r.stderr
+    top = payload_top_dir(v)
+    with tarfile.open(out / payload_asset(v)) as tf:
+        files = sorted(m.name[len(top) + 1:] for m in tf.getmembers() if m.isfile())
+    assert [f for f in files if f != "VERSION"] == sorted(expected)

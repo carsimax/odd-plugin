@@ -1,27 +1,42 @@
 """S3 exit criterion: "v9 to v10 migration then rollback to v9 leaves a working v9."
-A sandbox HOME gets a real v9 install (the compiled v9 installer in plugins/odd-claude/dist, `--no-deps`), then the Python install from a local source copy over it, then a rollback to the v9
-version. The `claude` CLI is the recording fake of test_e2e (never the real one). Skipped without node, the compiled v9 dist, or uv."""
+A sandbox HOME gets a fake v9 layout (a staged version dir with placeholder `dist/` files, the v9 hook shape in settings, the v9 `odd-review`
+registration, a data dir), then the Python install from a local source copy over it, then a rollback to the v9 version. Nothing runs node. The
+`claude` CLI is the recording fake of test_e2e (never the real one). Skipped without uv."""
 import json
 import os
 import shutil
-import subprocess
 
 import pytest
 
-from installer.test_e2e import PAYLOAD, Sandbox, make_checkout, tree
-from lib.v9_oracle import DIST
+from installer.test_e2e import Sandbox, make_checkout, tree
+from odd_claude.installer.hooks_config import build_hook_entries, merge_hooks
+from odd_claude.installer.managed_settings import write_odd_state
+from odd_claude.lib.profiles import use_profile
+from odd_claude.lib.state import StateOptions
 
-V9_BIN = str(DIST / "installer" / "bin.js")
-V9_VERSION = json.load(open(os.path.join(PAYLOAD, "package.json")))["version"]
+V9_VERSION = "9.2.0"
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("node") is None or shutil.which("uv") is None or not os.path.exists(V9_BIN) or not (DIST / "hooks" / "run.js").exists(),
-    reason="needs node, uv and the compiled v9 (npm run build in plugins/odd-claude)",
-)
+pytestmark = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is needed for the source install")
 
 
-def v9(sb: Sandbox, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["node", V9_BIN, *args], capture_output=True, text=True, env={k: v for k, v in sb.env.items() if k != "PYTHONPATH"}, timeout=300)
+def seed_v9(sb: Sandbox, source: str, user: dict) -> None:
+    """What a v9 install leaves behind, written by hand: the staged version dir, `current`, v9-shaped hooks, the `odd-review` registration and the data dir."""
+    v = os.path.join(sb.odd_home, "versions", V9_VERSION)
+    for rel, text in (("package.json", json.dumps({"version": V9_VERSION})), ("dist/hooks/run.js", "// v9\n"), ("dist/mcp/review-server.js", "// v9\n")):
+        os.makedirs(os.path.dirname(os.path.join(v, rel)), exist_ok=True)
+        with open(os.path.join(v, rel), "w") as f:
+            f.write(text)
+    shutil.copytree(os.path.join(source, "payload", "hooks"), os.path.join(v, "hooks"))  # a v9 version dir carries hooks/hooks.json
+    os.symlink(f"versions/{V9_VERSION}", os.path.join(sb.odd_home, "current"))
+    use_profile("balanced", StateOptions(data_dir=os.path.join(sb.odd_home, "data")))  # the profiles state v9 wrote
+    current = os.path.join(sb.odd_home, "current")
+    settings = merge_hooks(user, build_hook_entries(os.path.join(source, "payload"), None, None, shape="v9"))
+    settings = {**settings, "hooks": {e: [{**g, "hooks": [{**h, "command": h["command"].replace(os.path.join(source, "payload"), current)} for h in g["hooks"]]} for g in gs] for e, gs in settings["hooks"].items()}}
+    with open(os.path.join(sb.claude_dir, "settings.json"), "w") as f:
+        f.write(json.dumps({**settings, "outputStyle": "odd"}, indent=2) + "\n")
+    with open(sb.claude_state, "w") as f:
+        json.dump({"odd-review": ["node", f"{current}/dist/mcp/review-server.js"], "codegraph": ["codegraph", "serve", "--mcp"]}, f)
+    write_odd_state(os.path.join(sb.odd_home, "settings-state.json"), {"mcp": {"added": ["odd-review", "codegraph"]}})  # v9 recorded what it registered
 
 
 def registry(sb: Sandbox) -> dict:
@@ -44,9 +59,8 @@ def test_v9_install_then_v10_install_over_it_then_rollback_to_v9_leaves_a_workin
     with open(os.path.join(sb.claude_dir, "settings.json"), "w") as f:
         f.write(json.dumps(user, indent=2) + "\n")
 
-    # 1. a real v9 install
-    r = v9(sb, "install", "--source", PAYLOAD, "--yes", "--no-deps", "--json")
-    assert r.returncode == 0, r.stdout + r.stderr
+    # 1. a v9 layout
+    seed_v9(sb, source, user)
     assert sb.current() == V9_VERSION
     v9_hooks, v9_registry, v9_settings = hooks_of(sb), registry(sb), sb.settings()
     v9_data = tree(os.path.join(sb.odd_home, "data"))
@@ -76,13 +90,3 @@ def test_v9_install_then_v10_install_over_it_then_rollback_to_v9_leaves_a_workin
     assert sb.settings()["outputStyle"] == v9_settings["outputStyle"] and sb.settings()["permissions"] == user["permissions"]
     assert tree(os.path.join(sb.odd_home, "versions", V9_VERSION)) == v9_version_dir
     assert tree(os.path.join(sb.odd_home, "data")) == v9_data
-    hook = subprocess.run(["node", os.path.join(sb.odd_home, "current", "dist", "hooks", "run.js"), "SessionStart"], input="{}", capture_output=True, text=True, env=sb.env, timeout=60)
-    assert hook.returncode == 0, hook.stderr
-    dry = v9(sb, "uninstall", "--dry-run", "--json")
-    assert dry.returncode == 0, dry.stdout + dry.stderr
-    doc = json.loads(dry.stdout)
-    assert doc["ok"] is True and [s for s in doc["steps"] if s["status"] == "failed"] == []
-
-    # v9 itself can finish the job
-    assert v9(sb, "uninstall", "--purge", "--json").returncode == 0
-    assert registry(sb) == {}

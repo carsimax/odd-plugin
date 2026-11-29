@@ -33,7 +33,7 @@ def test_no_hook_module_imports_the_setup_modules():
 
 
 def test_hooks_json_declares_no_permission_rules():
-    text = (ROOT / "plugins" / "odd-claude" / "hooks" / "hooks.json").read_text(encoding="utf-8")
+    text = (ROOT / "payload" / "hooks" / "hooks.json").read_text(encoding="utf-8")
     assert "permissions" not in json.loads(text) and f'"{KEY}"' not in text
 
 

@@ -1,6 +1,6 @@
 """Builds the v10 release assets into --bundle <dir>: odd_claude-<v>-py3-none-any.whl (`uv build --wheel`), odd-claude-payload-<v>.tar.gz and checksums.txt.
 Usage: uv run python scripts/release_payload.py --version <v> --bundle <dir>
-The tarball has one top dir `odd-claude-<v>/` with exactly the PAYLOAD_ITEMS of plugins/odd-claude plus a VERSION file, and is byte-identical across runs.
+The tarball has one top dir `odd-claude-<v>/` with exactly the PAYLOAD_ITEMS of payload/ plus a VERSION file, and is byte-identical across runs.
 Everything is built in a temp dir first, so a failure writes nothing under --bundle."""
 import gzip
 import io
@@ -16,7 +16,7 @@ from odd_claude.installer.payload import PAYLOAD_ITEMS, assert_version, build_wh
 from odd_claude.installer.release import CHECKSUMS_ASSET, payload_asset, payload_top_dir, wheel_asset
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "plugins" / "odd-claude"
+SOURCE = ROOT / "payload"
 
 
 def fail(msg: str) -> None:

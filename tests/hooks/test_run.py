@@ -8,7 +8,7 @@ from odd_claude.lib.state import StateOptions
 
 from hooks.hookkit import REPO_ROOT, SAFE_ENV, hook, log_text
 
-HOOKS_JSON = REPO_ROOT / "plugins" / "odd-claude" / "hooks" / "hooks.json"
+HOOKS_JSON = REPO_ROOT / "payload" / "hooks" / "hooks.json"
 
 
 def test_dispatches_by_event_name_and_serializes_handler_output(tmp_path):
@@ -66,7 +66,7 @@ def test_hooks_json_registers_exactly_the_default_handlers_via_the_run_dispatche
     raw = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))
     assert sorted(raw["hooks"]) == sorted(default_handlers)
     for event, groups in raw["hooks"].items():
-        assert [h["command"] for g in groups for h in g["hooks"]] == [f'node "${{CLAUDE_PLUGIN_ROOT}}/dist/hooks/run.js" {event}']
+        assert [h["command"] for g in groups for h in g["hooks"]] == [f'odd-claude hook {event}']
     assert "prompt.compose" not in json.dumps(raw)
 
 

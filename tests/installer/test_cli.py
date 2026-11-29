@@ -189,7 +189,7 @@ def test_backups_restore_with_an_unknown_id_exits_1(h):
 
 def test_an_exception_in_a_flow_is_exit_1_with_the_message_on_stderr(h):
     src = h.source()
-    with open(os.path.join(src, "hooks", "hooks.json"), "w") as f:
+    with open(os.path.join(src, "payload", "hooks", "hooks.json"), "w") as f:
         f.write("{bad")
     assert h.run("install", "--source", src, "--dry-run", "--no-deps") == 1
     err = "".join(h.err)

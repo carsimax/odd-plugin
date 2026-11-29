@@ -1,6 +1,5 @@
 """Port of v9 review/runner.spec.ts (40 `test(` calls; the real-`claude` smoke is replaced by a fake-binary one, since no test here may
-spawn a real reviewer). The fake `claude` is a shell wrapper around a Python script written into a temp directory (v9's is a node
-script): it records its argv, cwd, env and stdin, then follows a behavior. Real temp git repos hold the frozen trees; everything is
+spawn a real reviewer). The fake `claude` is a shell wrapper around a Python script written into a temp directory: it records its argv, cwd, env and stdin, then follows a behavior. Real temp git repos hold the frozen trees; everything is
 removed by pytest's tmp_path."""
 import json
 import os
@@ -17,7 +16,7 @@ from odd_claude.review import runner as R
 from review.conftest import REPO_ROOT
 from review.test_snapshot import _hermetic_git_env, git, write  # noqa: F401
 
-AGENTS_DIR = str(REPO_ROOT / "plugins" / "odd-claude" / "agents")
+AGENTS_DIR = str(REPO_ROOT / "payload" / "agents")
 SUBJECT_HASH = f"sha256:{'7' * 64}"
 LENSES = ["risk", "resilience", "readability", "reliability"]
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -875,3 +874,10 @@ def test_the_module_has_the_v9_public_surface():
                  "resolve_reviewer_timeout_ms", "sanitize_reviewer_env", "redact_excerpt", "classify_failure", "run_reviewer"):
         assert hasattr(R, name), name
     assert (R.DEFAULT_PROMPT_BUDGET_BYTES, R.DEFAULT_DIFF_BUDGET_BYTES) == (768 * 1024, 256 * 1024)
+
+
+def test_default_agents_dir_is_the_resolved_payload_agents_dir():
+    from odd_claude.lib.root import module_root
+
+    assert R._DEFAULT_AGENTS_DIR == str(Path(module_root()) / "agents")
+    assert (Path(R._DEFAULT_AGENTS_DIR) / "odd-review-risk.md").is_file()

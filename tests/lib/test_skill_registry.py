@@ -202,3 +202,10 @@ def test_real_plugin_roots(tmp_path):
     assert real_plugin_roots(env, home) == [PluginRoot("odd-claude", own), PluginRoot("foo", "/p/foo")]
     open(f, "w").write("null")
     assert real_plugin_roots(env, home) == [PluginRoot("odd-claude", own)]
+
+
+def test_real_plugin_roots_own_row_only_in_plugin_mode(tmp_path):
+    home = str(tmp_path)
+    assert real_plugin_roots({}, home) == []
+    assert real_plugin_roots({"CLAUDE_PLUGIN_ROOT": ""}, home) == []
+    assert real_plugin_roots({"CLAUDE_PLUGIN_ROOT": "/p/own"}, home) == [PluginRoot("odd-claude", "/p/own")]

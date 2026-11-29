@@ -1,4 +1,4 @@
-"""The background-subagents CLI (no v9 spec): actions, state written, usage and invalid-action errors; parity is in test_diff_background_subagents."""
+"""The background-subagents CLI (no v9 spec): actions, state written, usage and invalid-action errors."""
 import os
 
 from odd_claude.cli.background_subagents import background_subagents_cli

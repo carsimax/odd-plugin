@@ -350,9 +350,10 @@ def real_git_tracked(cwd: str, targets: list[str]) -> list[str]:
 
 
 def real_plugin_roots(env: Mapping[str, str | None], home: str) -> list[PluginRoot]:
-    """Plugins whose skills are indexed: this install (CLAUDE_PLUGIN_ROOT or the module root) plus installed plugins. Fail-safe."""
+    """Plugins whose skills are indexed: this install, only in plugin mode (CLAUDE_PLUGIN_ROOT set and non-empty), plus installed plugins. Fail-safe.
+    A v10 install is not a plugin: the installer already copied its skills into the config skills dir, so no own row."""
     own = odd_claude_root(env)
-    out = [PluginRoot("odd-claude", own)]
+    out = [PluginRoot("odd-claude", own)] if env.get("CLAUDE_PLUGIN_ROOT") else []
     try:
         raw = js_json_loads(_read_text(os.path.join(home, ".claude", "plugins", "installed_plugins.json")))
         plugins = raw.get("plugins") if isinstance(raw, dict) else None
