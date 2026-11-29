@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from odd_claude.cli.review_mode import USAGE, review_mode_cli
 
+from lib.conftest import norm_prog
 from review.conftest import REPO_ROOT
 
 V9_CLI = REPO_ROOT / "plugins" / "odd-claude" / "dist" / "cli" / "review-mode.js"
@@ -112,7 +113,7 @@ def test_usage_messages_are_exact(fx):
     assert cli(["enable", "--nope"]).stderr == f"error: unknown argument --nope\n{USAGE}"
     assert cli(["enable", "a", "b"]).stderr == f"error: unexpected argument a\n{USAGE}"
     assert cli(["status", "--scope", "global"]).stderr == f"error: status reads both scopes; do not pass --scope\n{USAGE}"
-    assert USAGE == "usage: review-mode.js <enable|disable|status> [--scope global|clone] [--cwd <repo>] [--data-dir <dir>] [--json]"
+    assert USAGE == "usage: odd-claude review-mode <enable|disable|status> [--scope global|clone] [--cwd <repo>] [--data-dir <dir>] [--json]"
 
 
 def test_the_working_directory_defaults_to_the_process_cwd_and_env_data_dir_is_honoured(fx, monkeypatch):
@@ -166,7 +167,7 @@ def test_diff_the_same_argv_sequence_gives_the_same_exit_stdout_stderr_and_files
             if "--cwd" not in a:
                 a += ["--cwd", f.repo]
             code, out, err = run_cli(impl, a, env)
-            steps.append((a, code, out.replace(f.dir, "<S>"), err.replace(f.dir, "<S>")))
+            steps.append((a, code, norm_prog(out.replace(f.dir, "<S>")), norm_prog(err.replace(f.dir, "<S>"))))
         results[impl] = (steps, tree(Path(f.data)), tree(Path(f.repo) / ".git" / "odd-plugin") if (Path(f.repo) / ".git" / "odd-plugin").exists() else {})
     norm = lambda r: ([(" ".join(a).replace(str(tmp_path / "v9"), "").replace(str(tmp_path / "py"), ""), c, o, e) for a, c, o, e in r[0]], r[1], r[2])  # noqa: E731
     assert norm(results["py"]) == norm(results["v9"])

@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from lib.conftest import norm_prog_json
 from lib.v9_oracle import DIST, needs_v9
 from odd_claude.review.snapshot import freeze_snapshot
 from odd_claude.review.start import snapshot_target_of, start_review
@@ -257,7 +258,7 @@ def run_v9(spec, repo):
     s = {**spec, "input": {**spec["input"], "cwd": str(repo)}}
     r = subprocess.run(["node", "--input-type=module", "-e", NODE, DIST.as_uri(), json.dumps(s)], capture_output=True, text=True, encoding="ascii", timeout=120)
     assert r.returncode == 0, r.stderr
-    return json.loads(r.stdout)
+    return norm_prog_json(json.loads(r.stdout))
 
 
 def check(pristine, work, setup, spec):

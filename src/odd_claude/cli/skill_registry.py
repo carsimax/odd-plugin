@@ -9,7 +9,7 @@ from ..lib.skill_registry import RefreshDeps, real_git_tracked, real_plugin_root
 from ..lib.state import data_dir_from_env
 from ..lib.system import CliResult, flag_value, run_main
 
-USAGE = "usage: skill-registry.js [--cwd <dir>] [--force]"
+USAGE = "usage: odd-claude skill-registry [--cwd <dir>] [--force]"
 
 
 def skill_registry_cli(argv: list[str], home: str, plugins: list, env: Mapping[str, str | None], git_tracked, cwd: str | None = None) -> CliResult:

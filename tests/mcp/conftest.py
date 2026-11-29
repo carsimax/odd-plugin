@@ -16,6 +16,7 @@ from typing import Any, Callable
 import pytest
 from odd_claude.review.mode import ModeOptions
 
+from lib.conftest import norm_prog
 from review.conftest import REPO_ROOT
 from review.test_run import SEVERE, assess, fake_runner, git, section, sandbox  # noqa: F401
 
@@ -198,8 +199,8 @@ def run_raw(impl: str, data: bytes, env: dict[str, str], cwd: str, timeout: floa
 
 
 def norm(stdout: bytes) -> list[bytes]:
-    """Reply lines in a canonical order: concurrent tool calls may answer in any order, so lines are compared as a sorted list."""
-    return sorted(stdout.splitlines())
+    """Reply lines (program names normalized) in a canonical order: concurrent tool calls may answer in any order, so lines are compared as a sorted list."""
+    return sorted(norm_prog(line.decode()).encode() for line in stdout.splitlines())  # v9 `node …/review-mode.js` vs v10 `odd-claude review-mode`
 
 
 class Stdio:

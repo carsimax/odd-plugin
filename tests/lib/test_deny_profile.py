@@ -119,7 +119,7 @@ def test_invalid_arguments_are_rejected_with_exit_2_and_nothing_is_written(tmp_p
         r = b.cli(*a, "--apply")
         assert r.exit_code == 2, a
         assert r.stdout == ""
-        assert re.match(r"error: usage: .*\nusage: setup\.js", r.stderr, re.S)
+        assert re.match(r"error: usage: .*\nusage: odd-claude setup", r.stderr, re.S)
     assert b.cli("--deny-profile", "bogus").stderr.split("\n")[0] == "error: usage: --deny-profile must be one of install, remove"
     assert b.cli("--deny-profile", "install", "--mode", "plan").stderr.split("\n")[0] == "error: usage: --deny-profile cannot be combined with --mode or --restore"
     assert b.text() == before and not os.path.exists(b.data)

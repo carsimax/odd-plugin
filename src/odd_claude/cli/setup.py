@@ -2,7 +2,7 @@
 (port of v9 cli/setup.ts). Without --apply it is a dry run: prints the diff and writes nothing.
 Exit codes: 0 ok (dry run, applied, unchanged, info); 1 refused/failed (invalid mode, invalid JSON settings, unknown backup, write error); 2 usage error.
 
-The usage text keeps v9's `setup.js ...`: it is the contract this CLI answers to."""
+The usage text names `odd-claude setup ...` (v9 printed `setup.js ...`)."""
 import os
 import sys
 from collections.abc import Mapping
@@ -173,7 +173,7 @@ def _render(argv: list[str], r: ApplyResult, verb: str, out) -> CliResult:
     return out({"status": "applied" if verb == "applied" else "restored", "changed": True, "diff": r.diff, "backup": r.backup_path}, text, 0)
 
 
-USAGE = "usage: setup.js [--mode default|acceptEdits|auto|plan|bypassPermissions | --deny-profile install|remove] [--apply] [--restore [backup]] [--settings <path>] [--data-dir <dir>] [--json] [--help]"
+USAGE = "usage: odd-claude setup [--mode default|acceptEdits|auto|plan|bypassPermissions | --deny-profile install|remove] [--apply] [--restore [backup]] [--settings <path>] [--data-dir <dir>] [--json] [--help]"
 
 HELP = f"""{USAGE}
 

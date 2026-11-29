@@ -1,4 +1,4 @@
-"""Single hook entrypoint: `python -m odd_claude.hooks.run <event>` (port of v9 hooks/run.ts, equivalent to `node dist/hooks/run.js <event>`).
+"""Single hook entrypoint: `python -m odd_claude.hooks.run <event>` (port of v9 hooks/run.ts, v9's `node dist/hooks/run.js <event>`).
 Reads the hook JSON on stdin, dispatches to the handler registered for <event>, prints the handler's JSON output (one line).
 Fails safe: any error is logged under the data dir and the process exits 0 with no output. Stop is the only hook that may block."""
 import sys

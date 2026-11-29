@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
+from lib.conftest import norm_prog
 from odd_claude.lib.lock import LockOptions, acquire_lock
 from odd_claude.lib.state import StateOptions, session_state_path
 from odd_claude.review.ack import acknowledge_approved
@@ -127,7 +128,7 @@ def test_committed_candidate_blocks_once_and_a_low_risk_commit_is_not_due(tmp_pa
     import re
 
     mask = lambda o: re.sub(r"[0-9a-f]{40}", "<sha>", sb_norm(o["reason"]))  # noqa: E731
-    sb_norm = lambda t: t.replace(str(d.v9.base), "<S>").replace(str(d.py.base), "<S>")  # noqa: E731
+    sb_norm = lambda t: norm_prog(t.replace(str(d.v9.base), "<S>").replace(str(d.py.base), "<S>"))  # noqa: E731
     assert mask(outs[0]) == mask(outs[1])
     assert stop(d) == SILENT
     for f in d.built:
@@ -173,13 +174,13 @@ def test_the_reminder_names_the_global_review_status_tool(tmp_path):
 def test_the_root_resolves_from_the_module_location_without_claude_plugin_root(tmp_path):
     d = duo(tmp_path)
     code, out = stop(d, "s-mod")
-    assert "review-mode.js disable" in json.loads(out)["reason"]
+    assert "odd-claude review-mode disable" in json.loads(out)["reason"]
 
 
 def test_the_reminder_names_claude_plugin_root_with_a_space(tmp_path):
     d = duo(tmp_path)
     code, out = d.run("Stop", lambda i, sb: {"session_id": "s-root", "cwd": str(d.built[i].repo), "stop_hook_active": False}, env={"CLAUDE_PLUGIN_ROOT": "/opt/odd root"})
-    assert "node '/opt/odd root/dist/cli/review-mode.js' disable" in json.loads(out)["reason"]
+    assert "odd-claude review-mode disable" in json.loads(out)["reason"]
 
 
 # ---- contract/stop.spec.ts ----

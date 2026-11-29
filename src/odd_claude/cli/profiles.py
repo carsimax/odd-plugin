@@ -10,7 +10,7 @@ from ..lib.profiles import clear_profile, read_profile, render_preset_list, rend
 from ..lib.state import StateOptions
 from ..lib.system import CliResult, env_with_data_dir, run_main
 
-USAGE = "usage: profiles.js [list|show|use <name>|set <role> <model> [effort]|clear] [--data-dir <dir>]"
+USAGE = "usage: odd-claude profiles [list|show|use <name>|set <role> <model> [effort]|clear] [--data-dir <dir>]"
 APPLIES = "Applies from the next session start (or /clear) for the orchestrator (the SessionStart context line carries the profile)."
 
 

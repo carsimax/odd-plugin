@@ -14,6 +14,7 @@ from odd_claude.hooks.run import run_hook
 from odd_claude.lib.state import StateOptions
 
 from lib.conftest import ROOT as REPO_ROOT
+from lib.conftest import norm_prog
 
 SRC = REPO_ROOT / "src"
 V9_RUN = REPO_ROOT / "plugins" / "odd-claude" / "dist" / "hooks" / "run.js"
@@ -137,7 +138,7 @@ class Sandbox:
             d.mkdir(parents=True)
 
     def norm(self, text: str) -> str:
-        return text.replace(str(self.base), "<S>")
+        return norm_prog(text.replace(str(self.base), "<S>"))
 
 
 def same_output(event: str, stdin, tmp_path: Path, setup=None, env: dict | None = None, cwd_key: str | None = None, compare_tree: bool = True):

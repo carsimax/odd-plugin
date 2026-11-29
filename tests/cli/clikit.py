@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from lib.conftest import ROOT, SRC
+from lib.conftest import ROOT, SRC, norm_prog
 
 V9_CLI_DIR = ROOT / "plugins" / "odd-claude" / "dist" / "cli"
 needs_v9_cli = pytest.mark.skipif(shutil.which("node") is None or not (V9_CLI_DIR / "stats.js").is_file(), reason="node or plugins/odd-claude/dist/cli missing")
@@ -27,6 +27,6 @@ def run_py(name: str, argv: list[str], env: dict, cwd=None) -> subprocess.Comple
 def assert_same(name: str, argv: list[str], env: dict, cwd=None, mask: str | None = None):
     """Runs both and asserts equal exit code, stdout and stderr; returns the v9 result."""
     a, b = run_v9(name, argv, env, cwd), run_py(name, argv, env, cwd)
-    norm = (lambda t: t) if mask is None else (lambda t: t.replace(mask, "<S>"))
+    norm = (lambda t: norm_prog(t)) if mask is None else (lambda t: norm_prog(t.replace(mask, "<S>")))
     assert (a.returncode, norm(a.stdout), norm(a.stderr)) == (b.returncode, norm(b.stdout), norm(b.stderr)), f"{name} {argv}: v9 {a.stdout!r}{a.stderr!r} / py {b.stdout!r}{b.stderr!r}"
     return a

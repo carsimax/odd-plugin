@@ -72,6 +72,6 @@ def test_help_documents_exit_codes_and_the_known_limitations():
     r = setup_cli(["--help"], {})
     assert r.exit_code == 0 and r.stderr == ""
     assert re.search(r"exit codes", r.stdout, re.I) and re.search(r"reserializ", r.stdout, re.I) and re.search(r"toggle", r.stdout, re.I)
-    assert r.stdout.startswith("usage: setup.js [--mode default|acceptEdits|auto|plan|bypassPermissions | --deny-profile install|remove] [--apply]")
+    assert r.stdout.startswith("usage: odd-claude setup [--mode default|acceptEdits|auto|plan|bypassPermissions | --deny-profile install|remove] [--apply]")
     assert r.stdout.endswith("pass an explicit backup name to pick another one.\n")
     assert setup_cli(["-h"], {}) == r

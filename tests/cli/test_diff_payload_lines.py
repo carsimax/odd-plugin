@@ -10,7 +10,7 @@ import pytest
 
 from cli.clikit import V9_CLI_DIR, needs_v9_cli
 from cli.test_diff_setup import SAMPLE, norm, norm_snapshot
-from lib.conftest import SRC
+from lib.conftest import SRC, norm_prog
 
 pytestmark = needs_v9_cli
 
@@ -43,6 +43,6 @@ def run(side: str, root: Path, argv: list[str]):
 def test_a_rewritten_payload_line_answers_like_the_v9_line(tmp_path, argv):
     roots = {s: sandbox(tmp_path, s) for s in ("v9", "py")}
     res = {s: run(s, roots[s], argv) for s in roots}
-    out = {s: (r.returncode, norm(r.stdout, roots[s]), norm(r.stderr, roots[s])) for s, r in res.items()}
+    out = {s: (r.returncode, norm_prog(norm(r.stdout, roots[s])), norm_prog(norm(r.stderr, roots[s]))) for s, r in res.items()}
     assert out["v9"] == out["py"]
     assert norm_snapshot(roots["v9"]) == norm_snapshot(roots["py"])

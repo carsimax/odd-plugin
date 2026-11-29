@@ -9,7 +9,7 @@ from ..lib.js import js_stringify
 from ..lib.state import StateOptions
 from ..lib.system import CliResult, env_with_data_dir, flag_value, run_main
 
-USAGE = "usage: codegraph-trust.js [--action trust|untrust|list] [--cwd <dir>] [--data-dir <dir>]"
+USAGE = "usage: odd-claude codegraph-trust [--action trust|untrust|list] [--cwd <dir>] [--data-dir <dir>]"
 ACTIONS = ["trust", "untrust", "list"]
 
 
