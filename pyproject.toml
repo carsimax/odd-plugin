@@ -1,6 +1,6 @@
 [project]
 name = "odd-claude"
-version = "10.1.0"
+version = "10.2.0"
 requires-python = ">=3.14"
 dependencies = ["pydantic>=2", "textual>=8.2"]
 

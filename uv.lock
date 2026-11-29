@@ -78,7 +78,7 @@ wheels = [
 
 [[package]]
 name = "odd-claude"
-version = "10.1.0"
+version = "10.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },
