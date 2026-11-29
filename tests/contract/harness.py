@@ -415,7 +415,7 @@ def run_hook(event: str, inp: dict[str, Any], w: Any) -> tuple[int, str]:
 # The tools the review server registers (tools/list order).
 REVIEW_TOOL_NAMES = [
     "review_assess", "review_inspect", "review_start", "review_status", "review_answer_consent",
-    "review_capture", "review_capture_group", "review_acknowledge_approved", "review_complete", "review_run",
+    "review_capture", "review_capture_group", "review_acknowledge_approved", "review_complete", "review_session_permission", "review_run",
 ]
 
 # The one advisory notice of the delivery hook for an unreviewed candidate.

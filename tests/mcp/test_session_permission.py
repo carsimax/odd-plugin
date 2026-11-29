@@ -1,5 +1,5 @@
-"""S4c/S4d: the session standing permission through the review MCP tools, and the forecast contract in the tool texts. The server is the
-session: a second `ReviewServer` on the same repository is another Claude session."""
+"""S4c/S4d: the in-memory session standing permission through the review MCP tools, and the forecast contract in the tool texts. The server is
+the session: a second `ReviewServer` on the same repository is another Claude session."""
 import threading
 from pathlib import Path
 
@@ -7,6 +7,7 @@ from mcp.conftest import choice_args, error_code, git, good, make_server
 from odd_claude.mcp.review_server import INSTRUCTIONS
 from odd_claude.mcp.tools import TOOL_BY_NAME, TOOLS
 from odd_claude.review.mode import ModeOptions, set_review_mode
+from odd_claude.review.session_permission import SessionPermission
 from odd_claude.review.store import list_lineages
 
 
@@ -72,18 +73,80 @@ def test_the_permission_is_shared_by_the_worktrees_of_one_clone_but_not_by_anoth
     assert good(call("review_start", {"cwd": wt}))["action"] == "created"
     g = make_fx()
     gcall = make_server(g, "medium")
-    gcall.server.opts["session"] = call.server.opts["session"]  # same session id, another clone
+    gcall.server.permission = call.server.permission  # the same session, another clone
     assert good(gcall("review_start"))["action"] == "consent_required"
 
 
-def test_a_rdd_mode_change_is_a_new_epoch_and_revokes_the_permission(make_fx):
+def status(call, action="status", args=None):
+    return good(call("review_session_permission", {"action": action, **(args or {})}))
+
+
+def test_a_rdd_mode_change_does_not_revoke_the_permission(make_fx):
     f = make_fx()
     call = make_server(f, "medium")
     grant_session(call)
     set_review_mode("disable", "global", f.repo, ModeOptions(data_dir=f.data))
     set_review_mode("enable", "global", f.repo, ModeOptions(data_dir=f.data))
+    set_review_mode("disable", "clone", f.repo, ModeOptions(data_dir=f.data))
+    set_review_mode("enable", "clone", f.repo, ModeOptions(data_dir=f.data))
+    edit(f, 1)
+    assert good(call("review_start"))["action"] == "created"
+    assert status(call)["granted"] is True
+
+
+def test_status_and_revoke_through_the_tool_with_the_upstream_messages(make_fx):
+    f = make_fx()
+    call = make_server(f, "medium")
+    assert status(call) == {"granted": False, "message": "Reviews are not pre-authorized for this Claude session; each medium- or high-risk candidate asks normally."}
+    assert status(call, "revoke") == {"granted": False, "message": "No review permission is active for this Git repository in this Claude session. Review mode and authority were not changed."}
+    grant_session(call)
+    assert status(call) == {"granted": True, "message": "Reviews are allowed for this Claude session and Git repository. Call review_session_permission with action revoke to ask again."}
+    assert status(call, "revoke") == {"granted": False, "message": "Review permission revoked for this Git repository in this Claude session. Review mode and authority were not changed."}
+    assert status(call)["granted"] is False
     edit(f, 1)
     assert good(call("review_start"))["action"] == "consent_required"
+
+
+def test_a_revoked_permission_stays_revoked_whatever_the_mode_files_do(make_fx):
+    f = make_fx()
+    opts = ModeOptions(data_dir=f.data)
+    call = make_server(f, "medium")
+    set_review_mode("enable", "global", f.repo, opts)
+    grant_session(call)
+    status(call, "revoke")
+    set_review_mode("disable", "global", f.repo, opts)
+    Path(f.data, "review-mode.json").unlink()
+    assert status(call)["granted"] is False
+    edit(f, 1)
+    assert good(call("review_start"))["action"] == "consent_required"
+
+
+def test_a_revoke_racing_a_grant_wins(make_fx):
+    f = make_fx()
+    call = make_server(f, "medium")
+    env = good(call("review_start"))
+    args = choice_args(env, "granted_session")
+    perm: SessionPermission = call.server.permission
+    original = perm.grant
+    perm.grant = lambda cwd, expected_epoch=None: (perm.revoke(cwd), original(cwd, expected_epoch))[1]  # the revoke lands before the grant is stored
+    good(call("review_answer_consent", args))
+    assert status(call)["granted"] is False
+
+
+def test_a_new_server_starts_without_the_permission(make_fx):
+    f = make_fx()
+    grant_session(make_server(f, "medium"))
+    assert status(make_server(f, "medium"))["granted"] is False
+
+
+def test_revoke_and_status_outside_a_git_repository_say_it_is_unavailable(make_fx, tmp_path):
+    call = make_server(make_fx(), "medium")
+    r = status(call, "revoke", {"cwd": str(tmp_path)})
+    assert r == {"granted": False, "message": "Review session permission is unavailable: it requires a canonical Git worktree."}
+
+
+def test_the_tool_rejects_an_unknown_action(make_fx):
+    assert error_code(make_server(make_fx(), "medium")("review_session_permission", {"action": "grant"})) == "invalid_input"
 
 
 def test_a_feature_document_log_consent_is_not_honored(make_fx):
@@ -129,3 +192,18 @@ def test_no_text_names_the_feature_document_log_standing_consent_and_the_forecas
         assert "relay" in d and "reviewer_run_acknowledged" in d and "without waiting" in d, name
     assert "granted_session" in TOOL_BY_NAME["review_answer_consent"].description
     assert "only the human" in TOOL_BY_NAME["review_answer_consent"].description
+    for name in ("review_capture", "review_capture_group", "review_run"):
+        d = TOOL_BY_NAME[name].description
+        assert "cost_forecast" not in d and "transport" not in d and "model_runs" not in d, name
+    assert "reviewers entry: role, lens, model, effort" in TOOL_BY_NAME["review_capture"].description
+
+
+def test_no_payload_file_asks_to_log_a_standing_review_consent():
+    root = Path(__file__).resolve().parents[2] / "payload"
+    hits = [str(p) for p in root.rglob("*.md") if "standing review consent" in p.read_text() or "standing consent" in p.read_text()]
+    assert hits == []
+
+
+def test_no_payload_file_names_fields_the_forecast_does_not_have():
+    root = Path(__file__).resolve().parents[2] / "payload"
+    assert [str(p) for p in root.rglob("*.md") if "cost_forecast" in p.read_text()] == []

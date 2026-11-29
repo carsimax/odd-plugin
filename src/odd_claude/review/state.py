@@ -818,6 +818,8 @@ def begin_validation(record: StateRecord, input: dict) -> Outcome:
     bad = _bad_now(_g(input, "now"))
     if bad:
         return bad
+    if _num(record, "correction_attempts") >= MAX_CORRECTION_ATTEMPTS:  # also stops a lineage reopened under the old limit
+        return _refuse("illegal_state", "the correction attempts are already consumed")
     lines = _g(input, "actualCorrectionLines")
     if not _non_neg_int(lines):
         return _refuse("invalid_input", "actualCorrectionLines must be a non-negative integer")

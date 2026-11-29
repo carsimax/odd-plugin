@@ -301,7 +301,7 @@ def test_is_global_mode_on_defaults_to_the_environment_state_options(tmp_path):
 def test_mode_files_are_byte_exact_and_private(f):
     set_review_mode("enable", "global", f.repo, f.opts)
     g = Path(f.data, "review-mode.json")
-    assert g.read_text() == '{\n  "version": 1,\n  "sessionId": "review-mode",\n  "data": {\n    "mode": "on",\n    "epoch": 1\n  }\n}\n'
+    assert g.read_text() == '{\n  "version": 1,\n  "sessionId": "review-mode",\n  "data": {\n    "mode": "on"\n  }\n}\n'
     set_review_mode("disable", "clone", f.repo, f.opts)
     c = Path(clone_mode_path(f.common))
     assert c.read_text() == '{"schema":"odd-claude.review-mode-override/v1","mode":"off"}\n'

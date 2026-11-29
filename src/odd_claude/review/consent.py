@@ -22,7 +22,7 @@ DECLINE_SCHEMA = "odd-claude.review-decline/v1"
 
 REVIEW_TOOL_NAMES = (
     "review_assess", "review_inspect", "review_start", "review_status", "review_answer_consent", "review_capture", "review_capture_group",
-    "review_acknowledge_approved", "review_complete", "review_run",
+    "review_acknowledge_approved", "review_complete", "review_session_permission", "review_run",
 )
 
 _VERB_TOOL = {

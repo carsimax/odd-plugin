@@ -65,7 +65,7 @@ def test_a_malformed_identity_is_rejected_and_a_symlinked_declines_dir_is_refuse
 def test_invocations_name_the_final_review_tools_and_the_real_off_switch_no_placeholders():
     assert list(REVIEW_TOOL_NAMES) == [
         "review_assess", "review_inspect", "review_start", "review_status", "review_answer_consent", "review_capture", "review_capture_group",
-        "review_acknowledge_approved", "review_complete", "review_run",
+        "review_acknowledge_approved", "review_complete", "review_session_permission", "review_run",
     ]
     assert INVOCATION_PREFIX == "review_answer_consent"
     assert review_command("start") == "review_start"

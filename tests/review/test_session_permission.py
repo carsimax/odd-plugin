@@ -1,15 +1,12 @@
-"""S4c: the session standing permission (keyed to the Git common dir, revoked by an epoch change, no pass limit)."""
-import json
-import os
+"""S4c: the session standing permission is in memory (upstream parity): keyed by the SHA-256 of the Git common dir, revoked explicitly,
+epoch re-checked before a grant is stored, never revoked by an RDD mode change, no pass limit, nothing on disk."""
 import subprocess
-import sys
-import threading
 from pathlib import Path
 
 import pytest
 
-from odd_claude.review.mode import ModeOptions, set_review_mode
-from odd_claude.review.session_permission import grant_session_permission, has_session_permission
+from odd_claude.review.mode import set_review_mode
+from odd_claude.review.session_permission import SessionPermission, repository_identity
 
 from .test_mode import GIT_ENV, Fx
 
@@ -29,52 +26,65 @@ def worktree(f: Fx, name: str) -> str:
     return path
 
 
-def test_a_grant_is_per_session_and_shared_by_the_worktrees_of_one_clone(f):
+def test_a_grant_is_shared_by_the_worktrees_of_one_clone_and_not_by_another_clone(f, tmp_path):
     wt = worktree(f, "wt")
-    assert has_session_permission(f.repo, "s1", f.opts) is False
-    grant_session_permission(f.repo, "s1", f.opts)
-    assert has_session_permission(f.repo, "s1", f.opts) is True
-    assert has_session_permission(wt, "s1", f.opts) is True, "worktrees share the Git common dir"
-    assert has_session_permission(f.repo, "s2", f.opts) is False, "another session is not covered"
+    p = SessionPermission()
+    assert p.has(f.repo) is False
+    assert p.grant(f.repo) is True
+    assert p.has(f.repo) is True and p.has(wt) is True, "worktrees share the Git common dir"
+    (tmp_path / "other").mkdir()
+    other = Fx(tmp_path / "other")
+    assert p.has(other.repo) is False
+    assert repository_identity(f.repo) == repository_identity(wt) != repository_identity(other.repo)
+    assert repository_identity(f.repo).startswith("sha256:") and len(repository_identity(f.repo)) == 71
 
 
-def test_a_global_mode_change_revokes_every_grant(f):
+def test_a_new_permission_object_is_another_session_and_holds_nothing(f):
+    SessionPermission().grant(f.repo)
+    assert SessionPermission().has(f.repo) is False
+
+
+def test_revoke_removes_the_grant_advances_the_epoch_and_reports_whether_one_was_active(f):
+    p = SessionPermission()
+    p.grant(f.repo)
+    assert p.epoch() == 0
+    assert p.revoke(f.repo) is True
+    assert p.epoch() == 1 and p.has(f.repo) is False
+    assert p.revoke(f.repo) is False and p.epoch() == 2
+
+
+def test_a_revoke_that_lands_between_reading_the_epoch_and_storing_the_grant_wins(f):
+    p = SessionPermission()
+    epoch = p.epoch()
+    p.revoke(f.repo)
+    assert p.grant(f.repo, epoch) is False
+    assert p.has(f.repo) is False
+    assert p.grant(f.repo, p.epoch()) is True
+
+
+def test_an_rdd_mode_change_never_revokes_and_nothing_is_written_to_disk(f):
+    p = SessionPermission()
+    p.grant(f.repo)
+    for scope in ("global", "clone"):
+        set_review_mode("disable", scope, f.repo, f.opts)
+        set_review_mode("enable", scope, f.repo, f.opts)
+    assert p.has(f.repo) is True
+    assert not Path(f.common, "odd-plugin", "session-permission.json").exists()
+    assert "epoch" not in Path(f.data, "review-mode.json").read_text()
+
+
+def test_deleting_the_mode_files_never_revives_a_revoked_permission(f):
+    p = SessionPermission()
     set_review_mode("enable", "global", f.repo, f.opts)
-    grant_session_permission(f.repo, "s1", f.opts)
+    p.grant(f.repo)
+    p.revoke(f.repo)
     set_review_mode("disable", "global", f.repo, f.opts)
-    set_review_mode("enable", "global", f.repo, f.opts)
-    assert has_session_permission(f.repo, "s1", f.opts) is False
+    Path(f.data, "review-mode.json").unlink()
+    assert p.has(f.repo) is False
 
 
-def test_a_clone_mode_change_revokes_the_clone_grants(f):
-    grant_session_permission(f.repo, "s1", f.opts)
-    set_review_mode("disable", "clone", f.repo, f.opts)
-    set_review_mode("enable", "clone", f.repo, f.opts)
-    assert has_session_permission(f.repo, "s1", f.opts) is False
-
-
-def test_a_corrupt_or_foreign_permission_file_grants_nothing(f):
-    grant_session_permission(f.repo, "s1", f.opts)
-    p = Path(f.common, "odd-plugin", "session-permission.json")
-    p.write_text("garbage")
-    assert has_session_permission(f.repo, "s1", f.opts) is False
-    p.write_text(json.dumps({"schema": "other", "sessions": {"s1": {"epoch": 0}}}))
-    assert has_session_permission(f.repo, "s1", f.opts) is False
-
-
-def test_two_worktrees_granting_concurrently_lose_no_grant(f):
-    wt = worktree(f, "wt")
-    sessions = [f"s{i}" for i in range(8)]
-    errs: list[BaseException] = []
-
-    def run(i: int, s: str) -> None:
-        try:
-            grant_session_permission(f.repo if i % 2 == 0 else wt, s, f.opts)
-        except BaseException as e:  # noqa: BLE001
-            errs.append(e)
-
-    ts = [threading.Thread(target=run, args=(i, s)) for i, s in enumerate(sessions)]
-    [t.start() for t in ts]
-    [t.join() for t in ts]
-    assert errs == []
-    assert all(has_session_permission(wt if i % 2 == 0 else f.repo, s, f.opts) for i, s in enumerate(sessions))
+def test_outside_a_git_repository_nothing_is_granted(tmp_path):
+    p = SessionPermission()
+    assert p.has(str(tmp_path)) is False
+    with pytest.raises(Exception):
+        p.grant(str(tmp_path))

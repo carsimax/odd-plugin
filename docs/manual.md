@@ -7,7 +7,7 @@ A global Claude Code harness (installed with a TUI, no longer a plugin) that por
 ODD, RDD and Judgment Day follow gentle-shell 1:1 again; the intentional differences are in `docs/contracts/upstream-parity.md`.
 
 - ODD: organic delegation is the default (Coordinator mode OFF unless chosen). The Delegation Triggers follow upstream (Evidence budget, Mapping with backstop, Write, Context, Per-action, Verification). `odd-plan-check` is removed. The profile line shows `role=model/effort`, with no effort for haiku.
-- RDD: on by default unless a choice is recorded; one correction attempt, then escalate; the session permission replaces the feature-document `## Log` standing consent; forecasts are relayed, then resubmitted.
+- RDD: on by default unless a choice is recorded; one correction attempt, then escalate; the in-memory session permission replaces the feature-document `## Log` standing consent; forecasts are relayed, then resubmitted.
 - Guards: see [Guards](#guards-pretooluse). The opt-in deny profile is retired.
 - Judgment Day: upstream wording; a hook refuses an `odd-jd-fix` launch that breaks the admission rules; the judges have no Bash.
 
@@ -24,8 +24,8 @@ Breaking for the installer, not for your data:
 
 Not breaking:
 
-- Native review (RDD) iterates on its own up to 3 passes (the initial review plus 2 corrections); a second failed correction escalates.
-- Standing review consent: for a tracked feature the parent asks once, records your verbatim answer in the feature document `## Log`, then answers consent and forecasts for that feature branch's work-unit commit candidates only. An escalated review means no work-unit commit and the parent asks you.
+- Native review (RDD) iterates on its own up to 3 passes (the initial review plus 2 corrections); a second failed correction escalates. (Superseded by upstream parity: one correction attempt per lineage.)
+- Standing review consent: for a tracked feature the parent asks once, records your verbatim answer in the feature document `## Log`, then answers consent and forecasts for that feature branch's work-unit commit candidates only. An escalated review means no work-unit commit and the parent asks you. (Superseded by upstream parity: the `## Log` standing consent is no longer honored; the session permission replaces it.)
 - `single-pr` is now the default delivery strategy (work-unit commits stay local, one PR); the chaining strategies remain explicit choices.
 - New read-only `odd-plan-check` agent: after the feature-document lint, a blind one-pass check of the document against your verbatim request before implementation; registered in all model profiles.
 
@@ -329,14 +329,15 @@ A stdio server, started with `odd-claude mcp review` (the installer registers `<
 | `review_capture`, `review_capture_group` | Admit one reviewer slot, or the whole ordered group status issued, then stop. |
 | `review_complete` | Settle a fully reviewed lineage that status offers as `review.validate`. |
 | `review_acknowledge_approved` | Acknowledge an approval once (receipt, then burn). |
+| `review_session_permission` | Show or revoke the session permission (`action`: `status` or `revoke`). |
 | `review_run` | Drive start, reviewers, capture and acknowledge by following status; typed outcomes. |
 
 Conventions:
 
 - **Literal transitions.** A `next_transition` can be taken literally: its argument names are exactly the snake_case properties of the tool it names, with string values coerced to the declared type. `command` names the tool to call.
-- **Consent is never answered for you.** `review_start` and `review_run` only relay the question; only `review_answer_consent` records an answer, and it is bound to the target identity, lens set and reason (a moved candidate is `binding_drift` and nothing is recorded). The one exception is the session permission: the consent question offers a third choice, `granted_session`, which the parent relays with `AskUserQuestion`. It is keyed to the git common dir (the worktrees of one clone share it), has no pass limit, belongs to that Claude session, and any RDD mode change revokes it. Without it, or after a decline, the question goes to you. The feature-document `## Log` standing consent is no longer honored.
+- **Consent is never answered for you.** `review_start` and `review_run` only relay the question; only `review_answer_consent` records an answer, and it is bound to the target identity, lens set and reason (a moved candidate is `binding_drift` and nothing is recorded). The one exception is the session permission: the consent question offers a third choice, `granted_session`, which the parent relays with `AskUserQuestion`. It is keyed to the git common dir (the worktrees of one clone share it), has no pass limit, lives only in the memory of that session's review server (so it ends with the session), and is revoked on demand: `review_session_permission` with `action: "status"` shows it and `action: "revoke"` removes it. An RDD mode change does not revoke it (upstream parity), and `/clear` does not restart the server, so it does not revoke either. Without it, or after a decline, the question goes to you. The feature-document `## Log` standing consent is no longer honored.
 - **One correction.** A candidate gets one correction attempt per lineage; a second failure escalates to you.
-- **Forecasts are relayed, then resubmitted.** The first capture runs no models: the parent relays the `cost_forecast` with all its fields, then resubmits the same binding with `reviewer_run_acknowledged: true`.
+- **Forecasts are relayed, then resubmitted.** The first capture runs no models: the parent relays the `forecast` and every `reviewers` entry (role, lens, model, effort), then resubmits the same binding with `reviewer_run_acknowledged: true`.
 - **Acknowledgement token.** An approval is acknowledged once, with a one-shot token delivered by the capture that approved it. A lost token stops the run as `acknowledgement_token_unavailable`; a second acknowledgement is refused.
 - **Reviewers cost money.** `review_run`, `review_capture` and `review_capture_group` first return a **forecast** and run reviewers only when called again with `reviewer_run_acknowledged: true` and that forecast's `reviewer_run_binding`.
 - **Typed errors.** Inputs are validated against their JSON schema (`invalid_input`; unknown properties, including `__proto__`, are rejected). Failures are tool results with `isError: true` and `{"error":{"code","message",...}}`; results are capped at 256 KiB. A pending correction lineage is never duplicated (`correction_lineage_pending`).

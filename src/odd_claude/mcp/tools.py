@@ -5,8 +5,8 @@ Rules every tool follows (as v9):
    `invalid_input` listing the problems (never a protocol error, so the model can correct the call).
  - Routing comes only from `review_status` transitions. Consent is never answered here: `review_start` always relays (the consent envelope
    comes back untouched) and only `review_answer_consent`, which takes the human's explicit answer plus the exact target identity the
-   question was asked for, records it. The human may pick the session option (`granted_session`): the server then records a session
-   permission (review/session_permission.py) and answers `granted` itself for later starts of that session and Git clone.
+   question was asked for, records it. The human may pick the session option (`granted_session`): the server then keeps an in-memory session
+   permission (review/session_permission.py) and answers `granted` itself for later starts of this session and Git clone.
  - A direct start never duplicates a lineage waiting for its correction: `pending_correction_lineage` (run.py) is checked first and the
    pending lineage is returned as the typed error `correction_lineage_pending`.
  - Reviewer runs cost money: `review_run`, `review_capture` and `review_capture_group` return a forecast first and run reviewers only
@@ -29,7 +29,7 @@ from ..review.consent import REVIEW_CONTRACT, REVIEW_TOOL_NAMES, consent_binding
 from ..review.contract import decode_binding, encode_ack_envelope, encode_capture_envelope, encode_start_envelope
 from ..review.lock import StoreLockContended, StoreLockError
 from ..review.mode import ReviewModeError, read_review_mode
-from ..review.session_permission import grant_session_permission, has_session_permission
+from ..review.session_permission import SessionPermission
 from ..review.risk import assess_candidate, assess_risk
 from ..review.run import pending_correction_lineage, run_review, validate_reviewer_options
 from ..review.snapshot import SnapshotError, resolve_repository
@@ -64,8 +64,8 @@ class ToolContext:
     signal: Any = None
     #: Directory used when a call gives no `cwd`.
     default_cwd: str = "."
-    #: The Claude session this server belongs to (ReviewServer): the owner of a session standing permission.
-    session_id: str = ""
+    #: The in-memory session standing permission of this server, i.e. of this Claude session (ReviewServer).
+    permission: SessionPermission = field(default_factory=SessionPermission)
 
 
 @dataclass
@@ -227,7 +227,7 @@ def _snapshot_target(t: dict) -> dict:
 
 
 def _session_permitted(a: Args, ctx: ToolContext) -> bool:
-    return ctx.session_id != "" and has_session_permission(_cwd_of(a, ctx), ctx.session_id, ctx.deps.get("modeOptions"))
+    return ctx.permission.has(_cwd_of(a, ctx))
 
 
 def _guarded_start(a: Args, ctx: ToolContext, consent: str, expected_target_identity: str | None = None) -> ToolResult:
@@ -426,10 +426,23 @@ def _review_answer_consent(a: Args, ctx: ToolContext) -> ToolResult:
     if asked != _str(a, "consent_binding"):
         return fail("binding_drift", "the answer is not bound to this candidate and lens selection: pass the arguments of the chosen consent invocation exactly as given", {"field": "consent_binding"})
     answer = _str(a, "consent")
+    epoch = ctx.permission.epoch()  # read before the answer is recorded: a revoke that lands meanwhile wins
     out = _guarded_start(a, ctx, "granted" if answer == "granted_session" else answer, _str(a, "target_identity"))
     if answer == "granted_session" and out.get("isError") is not True:
-        grant_session_permission(_cwd_of(a, ctx), ctx.session_id, ctx.deps.get("modeOptions"))
+        ctx.permission.grant(_cwd_of(a, ctx), epoch)
     return out
+
+
+def _review_session_permission(a: Args, ctx: ToolContext) -> ToolResult:
+    try:
+        cwd = _cwd_of(a, ctx)
+        if _str(a, "action") == "revoke":
+            revoked = ctx.permission.revoke(cwd)
+            return ok({"granted": False, "message": "Review permission revoked for this Git repository in this Claude session. Review mode and authority were not changed." if revoked else "No review permission is active for this Git repository in this Claude session. Review mode and authority were not changed."})
+        granted = ctx.permission.has(cwd)
+    except Exception:  # noqa: BLE001 - no repository, no permission
+        return ok({"granted": False, "message": "Review session permission is unavailable: it requires a canonical Git worktree."})
+    return ok({"granted": granted, "message": "Reviews are allowed for this Claude session and Git repository. Call review_session_permission with action revoke to ask again." if granted else "Reviews are not pre-authorized for this Claude session; each medium- or high-risk candidate asks normally."})
 
 
 def _review_acknowledge_approved(a: Args, ctx: ToolContext) -> ToolResult:
@@ -494,7 +507,7 @@ TOOLS: tuple[ToolDefinition, ...] = (
     ),
     ToolDefinition(
         "review_answer_consent",
-        "Record the HUMAN's explicit answer to a consent question (granted or declined) for the exact candidate it was asked for. Call it only with the answer the human gave, never on your own judgment and never to 'relay': only the human chooses, through your AskUserQuestion relay of the envelope. `granted_session` is the human's third choice: it starts this review and records a session permission for this Claude session and Git clone (its worktrees included), so later review_start calls are answered granted automatically, with no pass limit, until the RDD mode changes. target_identity must be the one in the consent envelope; if the candidate moved, nothing is recorded (binding_drift).",
+        "Record the HUMAN's explicit answer to a consent question (granted or declined) for the exact candidate it was asked for. Call it only with the answer the human gave, never on your own judgment and never to 'relay': only the human chooses, through your AskUserQuestion relay of the envelope. `granted_session` is the human's third choice: it starts this review and records a session permission for this Claude session and Git clone (its worktrees included), so later review_start calls are answered granted automatically, with no pass limit, until the session ends or review_session_permission revokes it. target_identity must be the one in the consent envelope; if the candidate moved, nothing is recorded (binding_drift).",
         _object(
             {
                 **TARGET_PROPS, **LENS_PROPS,
@@ -509,7 +522,7 @@ TOOLS: tuple[ToolDefinition, ...] = (
     ),
     ToolDefinition(
         "review_capture",
-        "Admit exactly one reviewer slot issued by review_status or a review_run forecast: pass its exact binding. First returns a forecast (no model runs): relay it to the user in their language with every field (transport, model_runs, lenses), then call again at once with reviewer_run_acknowledged and its reviewer_run_binding to run the reviewer, without waiting for an answer. Stops after the batch (never acknowledges or follows another transition); the result may carry the one-shot approval acknowledgement.",
+        "Admit exactly one reviewer slot issued by review_status or a review_run forecast: pass its exact binding. First returns a forecast (no model runs): relay it to the user in their language with every field (forecast and every reviewers entry: role, lens, model, effort), then call again at once with reviewer_run_acknowledged and its reviewer_run_binding to run the reviewer, without waiting for an answer. Stops after the batch (never acknowledges or follows another transition); the result may carry the one-shot approval acknowledgement.",
         _object({**TARGET_PROPS, "lineage_id": {"type": "string", "pattern": LINEAGE_PATTERN}, "binding": {"type": "string", "minLength": 1, "maxLength": 8192}, **RUN_PROPS}, ["lineage_id", "binding"]),
         _WRITES, lambda a, ctx: _capture_batch(a, ctx, [_str(a, "binding")], True),
     ),
@@ -539,6 +552,12 @@ TOOLS: tuple[ToolDefinition, ...] = (
         "Settle a fully reviewed lineage that status offers as `review.validate` (all lens results admitted). Needs the exact expected_revision from status.",
         _object({"cwd": CWD, "lineage_id": {"type": "string", "pattern": LINEAGE_PATTERN}, "expected_revision": {"type": "string", "minLength": 1, "maxLength": 200}}, ["lineage_id", "expected_revision"]),
         _WRITES, _review_complete,
+    ),
+    ToolDefinition(
+        "review_session_permission",
+        "Show (action status) or revoke (action revoke) the session review permission of this Claude session and Git repository, granted only by the human's granted_session consent choice. It lives in the memory of this server: it ends with the session, is shared by the worktrees of one clone and revoked on demand; an RDD mode change does not revoke it. Revoking never changes the review mode or any review authority, and never grants anything.",
+        _object({"cwd": CWD, "action": {"type": "string", "enum": ["status", "revoke"], "description": "status shows whether reviews are allowed; revoke asks again from the next candidate."}}, ["action"]),
+        _WRITES, _review_session_permission,
     ),
     ToolDefinition(
         "review_run",

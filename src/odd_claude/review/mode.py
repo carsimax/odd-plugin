@@ -3,9 +3,6 @@ it off (upstream: "RDD is optional and on by default"); an explicitly recorded c
 (`<git-common-dir>/odd-plugin/review-mode.json`) that can only DISABLE. Any off wins, a clone can never force on, and every failure to
 read a recorded source resolves to off; only a source that was never written is "unset", and unset everywhere means on. Reads never write.
 
-Epoch: a mode change revokes every session standing permission (session_permission.py). A global change bumps `epoch` in the global
-state; a clone change deletes that clone's permission file.
-
 Port differences: the status is a plain dict in v9's JSON shape (`effective`, `source`, `global`, `cloneLocal`, `problems`);
 `ModeOptions` extends `StateOptions` with `git_timeout_ms`; `ReviewModeError` messages that wrap an OS error carry Python's text.
 """
@@ -20,7 +17,6 @@ from ..lib.js import JS_WS, js_json_loads, js_stringify
 from ..lib.state import StateOptions, _plugin_state_path, atomic_write_file, read_plugin_state, write_plugin_state
 from ._paths import js_join, mkdirp
 from .snapshot import SnapshotError, resolve_repository
-from .session_permission import revoke_clone_permissions
 
 MODE_STATE_NAME = "review-mode"
 MODE_SCHEMA = "odd-claude.review-mode/v1"
@@ -48,11 +44,6 @@ def _read_global(opts: StateOptions | None) -> str:
         return mode
     # A file that exists but cannot be read (corrupt, wrong version) is a damaged choice, never the default.
     return "off" if os.path.lexists(_plugin_state_path(MODE_STATE_NAME, opts)) else "unset"
-
-
-def global_mode_epoch(opts: StateOptions | None = None) -> int:
-    e = read_plugin_state(MODE_STATE_NAME, opts).get("epoch")
-    return e if isinstance(e, int) and not isinstance(e, bool) and e >= 0 else 0
 
 
 def is_global_mode_on(opts: StateOptions | None = None) -> bool:
@@ -233,7 +224,7 @@ def set_review_mode(operation: str, scope: str, cwd: str | None, opts: ModeOptio
     override, `enable` clears it (the global switch then decides). Returns the resulting status."""
     if scope == "global":
         try:
-            write_plugin_state(MODE_STATE_NAME, {"mode": "on" if operation == "enable" else "off", "epoch": global_mode_epoch(opts) + 1}, opts)
+            write_plugin_state(MODE_STATE_NAME, {"mode": "on" if operation == "enable" else "off"}, opts)
         except Exception as err:  # noqa: BLE001
             raise ReviewModeError(f"cannot write the global review mode: {err}") from None
         return read_review_mode(cwd, opts)
@@ -266,7 +257,6 @@ def set_review_mode(operation: str, scope: str, cwd: str | None, opts: ModeOptio
                     if not _stat.S_ISREG(st.st_mode):
                         raise OSError(f"not a regular file: {path}")
                     os.unlink(path)
-        revoke_clone_permissions(common)
     except OSError as err:
         raise ReviewModeError(f"cannot write the clone-local review mode: {err}") from None
     return read_review_mode(cwd, opts)

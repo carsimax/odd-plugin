@@ -247,7 +247,7 @@
     },
     {
       "name": "review_answer_consent",
-      "description": "Record the HUMAN's explicit answer to a consent question (granted or declined) for the exact candidate it was asked for. Call it only with the answer the human gave, never on your own judgment and never to 'relay': only the human chooses, through your AskUserQuestion relay of the envelope. `granted_session` is the human's third choice: it starts this review and records a session permission for this Claude session and Git clone (its worktrees included), so later review_start calls are answered granted automatically, with no pass limit, until the RDD mode changes. target_identity must be the one in the consent envelope; if the candidate moved, nothing is recorded (binding_drift).",
+      "description": "Record the HUMAN's explicit answer to a consent question (granted or declined) for the exact candidate it was asked for. Call it only with the answer the human gave, never on your own judgment and never to 'relay': only the human chooses, through your AskUserQuestion relay of the envelope. `granted_session` is the human's third choice: it starts this review and records a session permission for this Claude session and Git clone (its worktrees included), so later review_start calls are answered granted automatically, with no pass limit, until the session ends or review_session_permission revokes it. target_identity must be the one in the consent envelope; if the candidate moved, nothing is recorded (binding_drift).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -345,7 +345,7 @@
     },
     {
       "name": "review_capture",
-      "description": "Admit exactly one reviewer slot issued by review_status or a review_run forecast: pass its exact binding. First returns a forecast (no model runs): relay it to the user in their language with every field (transport, model_runs, lenses), then call again at once with reviewer_run_acknowledged and its reviewer_run_binding to run the reviewer, without waiting for an answer. Stops after the batch (never acknowledges or follows another transition); the result may carry the one-shot approval acknowledgement.",
+      "description": "Admit exactly one reviewer slot issued by review_status or a review_run forecast: pass its exact binding. First returns a forecast (no model runs): relay it to the user in their language with every field (forecast and every reviewers entry: role, lens, model, effort), then call again at once with reviewer_run_acknowledged and its reviewer_run_binding to run the reviewer, without waiting for an answer. Stops after the batch (never acknowledges or follows another transition); the result may carry the one-shot approval acknowledgement.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -614,6 +614,39 @@
         "required": [
           "lineage_id",
           "expected_revision"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "review_session_permission",
+      "description": "Show (action status) or revoke (action revoke) the session review permission of this Claude session and Git repository, granted only by the human's granted_session consent choice. It lives in the memory of this server: it ends with the session, is shared by the worktrees of one clone and revoked on demand; an RDD mode change does not revoke it. Revoking never changes the review mode or any review authority, and never grants anything.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cwd": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Absolute path of the repository (or a directory inside it). Defaults to the server's working directory."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "status",
+              "revoke"
+            ],
+            "description": "status shows whether reviews are allowed; revoke asks again from the next candidate."
+          }
+        },
+        "required": [
+          "action"
         ],
         "additionalProperties": false
       },
