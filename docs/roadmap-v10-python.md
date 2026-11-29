@@ -2,7 +2,7 @@
 
 **Goal.** Rebuild odd-claude's deterministic code (hooks, lib, review engine, MCP server, CLI, installer, TUI) in Python 3.14 with Pydantic v2, at behavioral parity with v9, so that the harness can later host its own local-AI services: an own memory (replacing Engram), an own code graph (replacing codegraph) and a curator, backed by Qdrant and Ollama. The tool is personal: it is built to do the job well, not to be fast.
 
-Status: **Phases 0-8.5 complete (Phase 8.5 merged in PR #78, 2026-11-29); Phase 8.6 (upstream parity) is in progress; Phase 9 (own memory) follows it.** Date: 2026-11-29. The v1-v9 history is in [roadmap.md](roadmap.md).
+Status: **Phases 0-8.6 complete (Phase 8.5 merged in PR #78, 2026-11-29; Phase 8.6 upstream parity released in v10.1.0); Phase 9 (own memory) follows it.** Date: 2026-11-29. The v1-v9 history is in [roadmap.md](roadmap.md).
 
 Everything marked *proposal* or *open question* below is not decided. Everything under [Decisions](#2-decisions) is.
 
@@ -325,7 +325,7 @@ Added by decision D1 (2026-11-27). Runs after v10.0.0 and before Phase 9.
 
 ### Phase 8.6: Upstream parity (ODD, RDD, JD)
 
-**Status: in progress (branch `feat/upstream-parity`; feature doc `odd/tasks/upstream-parity.md`).**
+**Status: done (released in v10.1.0; feature doc `odd/tasks/upstream-parity.md`).**
 
 Runs before Phase 9 (after Phase 8.5).
 

@@ -2,7 +2,7 @@
 
 A global Claude Code harness (installed with a TUI, no longer a plugin) that ports the ODD harness of gentle-shell (MIT) <!-- odd-check: allow --> to Claude Code. **v2.0** adds native receipt-driven review (RDD) on top of **v1.0** (the parity release): the ODD persona, orchestrator rules, agents, skills, native integrations, advisory review and lifecycle hooks. Apart from the RDD Stop settle reminder, which can block only when you turn RDD on (it is on by default unless you recorded a choice), the plugin ships **no `permissions.deny` rules**: since the upstream parity phase a PreToolUse guard blocks hard-destructive commands and sensitive paths and asks before `git push`, publish and data-loss commands (see [Guards](#guards-pretooluse)); the other hooks only add context. Coordinator mode and the admission rules are prompt text, not enforcement; otherwise the only enforcement is Claude Code's native permission system (see [Permission modes](#permission-modes)). The plugin collects no data and sends nothing anywhere.
 
-## What's new (upstream parity, unreleased)
+## What's new in 10.1.0
 
 ODD, RDD and Judgment Day follow gentle-shell 1:1 again; the intentional differences are in `docs/contracts/upstream-parity.md`.
 
