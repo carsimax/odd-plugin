@@ -1,6 +1,7 @@
 """Port of eval.spec.ts: the eval runner against a fake `claude` (no model, no network); odd-claude is installed by a recorder, plus once by the real installer into the run's private dirs."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -257,12 +258,16 @@ def test_the_installer_command_is_the_real_cli_pointed_at_the_checkout_with_depe
 
 
 @pytest.mark.skipif(shutil.which("uv") is None, reason="the source install builds the checkout's wheel with uv")
-def test_the_real_installer_from_this_checkout_installs_into_the_isolated_dirs_only(tmp_path):
+def test_the_real_installer_from_this_checkout_installs_into_the_isolated_dirs_only(tmp_path, monkeypatch):
     """The real `odd-claude install --source <repo>` in a sandbox HOME, with the fake claude behind the installer's `claude mcp` calls."""
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "uv-cache"))  # never the real cache; a cold cache needs the network
+    monkeypatch.delenv("UV_OFFLINE", raising=False)
     root, _, log, opts = setup(tmp_path)
     opts.source_dir, opts.arms, opts.install_odd, opts.keep_workspaces = str(repo_root()), ["coord-on"], None, True
     real_home_before = {p: p.exists() for p in (Path.home() / ".odd-claude" / "current",)}
     rec = run_one(plan_runs(opts.tasks, ["coord-on"], 1)[0], opts)
+    if rec["status"] == "error" and re.search(r"resolve|network|dns|connect|offline", rec["error"] or "", re.I):
+        pytest.skip(f"cold uv cache and no network: {rec['error'][:120]}")
     c = next(x for x in log_of(log) if "-p" in x["argv"])  # the installer's own `claude --version` probe is logged too, before the install
     try:
         assert rec["status"] == "ok", rec["error"]
@@ -520,3 +525,27 @@ def test_the_eval_entry_point_reports_usage_errors_as_exit_2_and_help_as_exit_0(
     r = subprocess.run([sys.executable, "-m", "bench", "eval", "--trials", "0"], cwd=repo_root(), capture_output=True, text=True, timeout=60)
     assert r.returncode == 2 and "eval: --trials needs a positive number" in r.stderr
     assert subprocess.run([sys.executable, "-m", "bench", "eval", "--help"], cwd=repo_root(), capture_output=True, text=True, timeout=60).returncode == 0
+
+
+def test_install_odd_passes_the_parents_uv_cache_dir_and_offline_switch_through(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_run(argv, **kw):
+        seen.setdefault("env", kw.get("env"))
+        return subprocess.CompletedProcess(argv, 0, "{}", "")
+
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("UV_OFFLINE", "1")
+    monkeypatch.setattr("bench.odd_bench.eval.install.subprocess.run", fake_run)
+    dirs = run_dirs(str(tmp_path / "r"))
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "pyproject.toml").write_text("")
+    install_odd(InstallContext(str(tmp_path / "src"), dirs, {"PATH": os.environ["PATH"]}, "/bin/true"))
+    assert seen["env"]["UV_CACHE_DIR"] == str(tmp_path / "cache") and seen["env"]["UV_OFFLINE"] == "1"
+
+
+def test_every_error_of_the_eval_entry_point_is_exit_2_including_an_unwritable_out(tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    r = subprocess.run([sys.executable, "-m", "bench", "eval", "--arms", "none", "--skip-auth-check", "--trials", "1", "--out", str(blocker / "sub")], cwd=repo_root(), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2 and r.stderr.startswith("eval: ")

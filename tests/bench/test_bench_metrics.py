@@ -164,6 +164,26 @@ def test_optional_repeats_divergence_and_not_comparable_are_validated_when_prese
     assert any(e.startswith("meta.repeats") for e in errs)
     assert any(e.startswith("journeys[0].divergence") for e in errs)
     assert any(e.startswith("journeys[0].not_comparable") for e in errs)
+    for bad_marks in (["", 1], "unmanaged"):
+        bad["journeys"][0]["not_comparable"] = bad_marks
+        assert any(e.startswith("journeys[0].not_comparable") for e in validate_result(bad)), bad_marks
+
+
+def test_unsupported_rows_need_explicit_null_metrics_and_outcome_and_the_aggregate_needs_metrics():
+    r = sample_result()
+    u = next(j for j in r["journeys"] if j["status"] == "unsupported")
+    del u["metrics"], u["outcome"], r["aggregate"]["metrics"]
+    errs = validate_result(r)
+    i = r["journeys"].index(u)
+    assert f"journeys[{i}].metrics: must be null for unsupported rows" in errs
+    assert f"journeys[{i}].outcome: must be null for unsupported rows" in errs
+    assert "aggregate.metrics: expected an object" in errs
+
+
+def test_duplicate_journey_ids_are_rejected():
+    r = sample_result()
+    r["journeys"][1]["id"] = r["journeys"][0]["id"]
+    assert any(e.startswith("journeys[1].id: duplicate") for e in validate_result(r))
 
 
 # ---- process ----

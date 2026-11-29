@@ -54,6 +54,9 @@ def install_odd(ctx: InstallContext) -> None:
     bin_dir = os.path.join(ctx.dirs.root, "shim-bin")
     _claude_shim(bin_dir, ctx.claude_bin)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    for k in ("UV_CACHE_DIR", "UV_OFFLINE"):  # the parent's uv settings (the run env is built from scratch and has neither)
+        if k not in env and os.environ.get(k):
+            env[k] = os.environ[k]
     if "UV_CACHE_DIR" not in env:
         r = subprocess.run(["uv", "cache", "dir"], capture_output=True, text=True, check=False, env={"PATH": os.environ.get("PATH", "")})
         if r.returncode == 0 and r.stdout.strip():

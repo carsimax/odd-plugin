@@ -433,3 +433,9 @@ def test_the_compare_command_exits_0_on_the_committed_baselines_and_writes_a_val
     cmp = json.loads((tmp_path / "comparison.json").read_text())
     assert cmp["schema"] == "odd-claude.bench-comparison/v1" and cmp == json.loads((BASELINE / "comparison.json").read_text())
     assert HOOK_STARTUP_METRIC in (tmp_path / "report.md").read_text()
+
+
+def test_compare_rejects_two_odd_results_naming_the_second_file(tmp_path):
+    odd = BASELINE / "odd.json"
+    res = run_compare(str(odd), str(odd), str(tmp_path / "o"))
+    assert res["code"] == 2 and "expected the oracle result second" in res["error"] and not (tmp_path / "o").exists()

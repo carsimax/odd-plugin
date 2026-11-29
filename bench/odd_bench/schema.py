@@ -8,6 +8,7 @@ from typing import Any
 from .metrics import BLOCK_CLASSES, DIMENSION_NAMES
 
 RESULT_SCHEMA_ID = "odd-claude.bench-result/v1"
+_MISSING = object()  # TS distinguishes a missing field (undefined) from null
 DERIVATIONS = ["measured", "proxy", "unobservable"]
 
 
@@ -115,9 +116,9 @@ def validate_result(x: Any) -> list[str]:
             if st == "unsupported":
                 if not isinstance(row.get("reason"), str) or row["reason"] == "":
                     errs.append(f"{at}.reason: required for unsupported rows")
-                if row.get("metrics") is not None:
+                if row.get("metrics", _MISSING) is not None:
                     errs.append(f"{at}.metrics: must be null for unsupported rows")
-                if row.get("outcome") is not None:
+                if row.get("outcome", _MISSING) is not None:
                     errs.append(f"{at}.outcome: must be null for unsupported rows")
             else:
                 if not _is_obj(row.get("outcome")):
@@ -133,6 +134,6 @@ def validate_result(x: Any) -> list[str]:
         c = agg.get("counts")
         if not _is_obj(c) or any(c.get(k) != counts[k] for k in ("passed", "failed", "unsupported")):
             errs.append("aggregate.counts: must equal the journey status counts")
-        if agg.get("metrics") is not None:
-            _check_metrics(agg["metrics"], "aggregate.metrics", errs)
+        if agg.get("metrics", _MISSING) is not None:
+            _check_metrics(agg.get("metrics"), "aggregate.metrics", errs)
     return errs

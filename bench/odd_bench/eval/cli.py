@@ -160,9 +160,6 @@ def main_argv(argv: list[str]) -> int:
         return 0
     try:
         return main(argv)
-    except ValueError as e:
-        sys.stderr.write(f"eval: {e}\n")
-        return 2
-    except RuntimeError as e:
+    except Exception as e:  # noqa: BLE001  every error is a reported exit 2, like the TS entry point
         sys.stderr.write(f"eval: {e}\n")
         return 2
