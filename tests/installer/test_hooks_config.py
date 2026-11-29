@@ -10,7 +10,7 @@ from odd_claude.installer.hooks_config import HooksOpts, build_hook_entries, ins
 
 HOOKS_JSON = {"hooks": {
     "SessionStart": [{"hooks": [{"type": "command", "command": 'node "${CLAUDE_PLUGIN_ROOT}/dist/hooks/run.js" SessionStart'}]}],
-    "PreToolUse": [{"matcher": "Bash|Edit|Write|NotebookEdit", "hooks": [{"type": "command", "command": 'node "${CLAUDE_PLUGIN_ROOT}/dist/hooks/run.js" PreToolUse', "timeout": 30}]}],
+    "PreToolUse": [{"matcher": "Bash|Edit|Write|NotebookEdit|Read|Grep|Glob", "hooks": [{"type": "command", "command": 'node "${CLAUDE_PLUGIN_ROOT}/dist/hooks/run.js" PreToolUse', "timeout": 30}]}],
     "PostToolUse": [{"matcher": "Read|Grep|mcp__codegraph__.*|mcp__plugin_odd-claude_codegraph__.*", "hooks": [{"type": "command", "command": 'node "${CLAUDE_PLUGIN_ROOT}/dist/hooks/run.js" PostToolUse', "timeout": 5}]}],
     "SubagentStart": [{"hooks": [{"type": "command", "command": 'node "${CLAUDE_PLUGIN_ROOT}/dist/hooks/run.js" SubagentStart', "timeout": 5, "async": True}]}],
 }}
@@ -47,7 +47,7 @@ def test_build_hook_entries_mirrors_events_matchers_timeouts_and_async(sb):
     assert list(e) == ["SessionStart", "PreToolUse", "PostToolUse", "SubagentStart"]
     run = f'"{sb.odd_root}/venv/bin/python" -m odd_claude.hooks.run'
     assert e["SessionStart"] == [{"hooks": [{"type": "command", "command": f"{run} SessionStart"}]}]
-    assert e["PreToolUse"] == [{"matcher": "Bash|Edit|Write|NotebookEdit", "hooks": [{"type": "command", "command": f"{run} PreToolUse", "timeout": 30}]}]
+    assert e["PreToolUse"] == [{"matcher": "Bash|Edit|Write|NotebookEdit|Read|Grep|Glob", "hooks": [{"type": "command", "command": f"{run} PreToolUse", "timeout": 30}]}]
     assert e["SubagentStart"][0]["hooks"][0] == {"type": "command", "command": f"{run} SubagentStart", "timeout": 5, "async": True}
     assert "node" not in e["SessionStart"][0]["hooks"][0]["command"]
 

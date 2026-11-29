@@ -1,7 +1,7 @@
 """Lazy dispatch of the hook process (port of v9 hooks/lazy.ts): each event imports only the handler it needs, on demand, so a cheap event
 never loads the review engine or another event's handler. Same contract as `run_hook`: fail safe, exit 0, same output bytes.
 
-PreToolUse and Stop are guarded by the global RDD switch: a clone override can only disable, so with the global switch not on (unset, off,
+PreToolUse and Stop are guarded by the global RDD switch (the blocking guards of lib/guards run on every PreToolUse, RDD or not): a clone override can only disable, so with the global switch not on (unset, off,
 unreadable, corrupt) the gate allows and Stop stays silent whatever the command or the repository. Those two answer without loading the
 gate, the settle engine and its risk/status/start dependencies; with the switch on, the full handler runs."""
 import importlib
@@ -23,9 +23,12 @@ def _pre_tool_use(input, opts):
         from ..review.mode import is_global_mode_on
 
         if not is_global_mode_on(opts):
-            from ..lib.advisory_notices import advisory_notice, notice_output
+            from ..lib.advisory_notices import advisory_notice
+            from ..lib.guards import guard_decision, pre_tool_output
 
-            return notice_output(advisory_notice(input, opts))
+            # The guards (S6) are not RDD-gated: they run here too, without loading the review engine.
+            notice = advisory_notice(input, opts)
+            return pre_tool_output(guard_decision(input, opts), [] if notice is None else [notice])
     except Exception:  # noqa: BLE001
         pass  # the guard is only an optimization: if it cannot run, the full handler decides
     return _handler("pre_tool_use", "pre_tool_use")(input, opts)

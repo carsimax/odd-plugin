@@ -29,7 +29,7 @@ def test_a_writer_is_told_not_to_commit_and_nothing_else_speaks(tmp_path, mode):
     write_delegation_mode(mode, StateOptions(data_dir=str(tmp_path)))
     r = pre(tmp_path, "Bash", "git commit -m x", agent_id="a")
     assert r.exit_code == 0 and r.stdout.startswith('{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"Writers never commit, push or open or merge pull requests')
-    for tool, command, extra in [("Write", "ls", {"agent_id": "a1"}), ("Bash", "git commit -m x", {}), ("Bash", "git push origin x", {}), ("Bash", "git   add .", {"agent_type": "odd-worker"}), ("Read", "git commit", {}), ("Bash", "echo git commit", {})]:
+    for tool, command, extra in [("Write", "ls", {"agent_id": "a1"}), ("Bash", "git commit -m x", {}), ("Bash", "git status", {}), ("Bash", "git   add .", {"agent_type": "odd-worker"}), ("Read", "git commit", {}), ("Bash", "echo git commit", {})]:
         r = pre(tmp_path, tool, command, **extra)
         assert (r.exit_code, r.stdout) == (0, ""), (tool, command, extra)
 

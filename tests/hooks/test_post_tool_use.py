@@ -43,6 +43,7 @@ def test_counter_increments_per_exploration_call_and_stays_silent_up_to_3_small_
 
 
 def test_4th_lookup_emits_one_notice_then_stays_silent_in_the_turn(tmp_path):
+    write_delegation_mode("full", StateOptions(data_dir=str(tmp_path)))
     for _ in range(3):
         post(tmp_path, read())
     r = post(tmp_path, read())
@@ -58,12 +59,14 @@ def test_4th_lookup_emits_one_notice_then_stays_silent_in_the_turn(tmp_path):
 
 
 def test_bytes_threshold_fires_on_a_single_big_result(tmp_path):
+    write_delegation_mode("full", StateOptions(data_dir=str(tmp_path)))
     assert pair(post(tmp_path, read(tool_response={"file": {"content": "a" * 40_000}}))) == SILENT
     r = post(tmp_path, read(tool_response=[{"type": "text", "text": "é" * 10}]))
     assert "Exploration budget: 2 tracked lookups and 40,020 UTF-8 text bytes" in ctx_of(r)
 
 
 def test_user_prompt_submit_resets_the_counters_so_the_notice_can_fire_again(tmp_path):
+    write_delegation_mode("full", StateOptions(data_dir=str(tmp_path)))
     for _ in range(4):
         post(tmp_path, read())
     hook("UserPromptSubmit", {"session_id": "s1", "prompt": "/odd-status"}, tmp_path)
@@ -133,6 +136,7 @@ def test_context_backstop_without_usage_lines_nothing_is_estimated_and_nothing_f
 
 
 def test_backstop_and_exploration_notices_combine_in_one_context_organic_keeps_only_the_backstop(tmp_path):
+    write_delegation_mode("full", StateOptions(data_dir=str(tmp_path)))
     t = transcript(tmp_path, [usage_line(200_000)])
     for _ in range(3):
         post(tmp_path, read())

@@ -108,6 +108,8 @@ def _run(argv: list[str], env: Mapping[str, str | None]) -> CliResult:
     settings_path = args.settings if args.settings is not None else js_join(env.get("CLAUDE_CONFIG_DIR") or js_join(_home(), ".claude"), "settings.json")
     data_dir = args.data_dir if args.data_dir is not None else data_dir_from_env(env)
 
+    if args.deny_profile == "install":
+        return _fail(argv, DENY_PROFILE_RETIRED, 1)
     if not args.restore and args.mode is None and args.deny_profile is None:
         text = _read_settings(settings_path)
         cur = current_mode(text)
@@ -173,16 +175,21 @@ def _render(argv: list[str], r: ApplyResult, verb: str, out) -> CliResult:
     return out({"status": "applied" if verb == "applied" else "restored", "changed": True, "diff": r.diff, "backup": r.backup_path}, text, 0)
 
 
+DENY_PROFILE_RETIRED = (
+    "the deny profile is retired: odd-claude now blocks destructive commands and sensitive paths in its PreToolUse hook, so `--deny-profile install` "
+    "no longer writes rules. Run `--deny-profile remove` to delete the rules a previous install wrote"
+)
+
 USAGE = "usage: odd-claude setup [--mode default|acceptEdits|auto|plan|bypassPermissions | --deny-profile install|remove] [--apply] [--restore [backup]] [--settings <path>] [--data-dir <dir>] [--json] [--help]"
 
 HELP = f"""{USAGE}
 
-Writes ONLY permissions.defaultMode of the settings file (default ~/.claude/settings.json), or, with the
-explicit opt-in --deny-profile install|remove, the permission rules of the odd-claude deny profile
+Writes ONLY permissions.defaultMode of the settings file (default ~/.claude/settings.json), or, with
+--deny-profile remove, deletes the permission rules a previous odd-claude deny profile install wrote
 (Read/Edit of .env files, ~/.ssh, ~/.aws/credentials, *.pem and *.key, plus Bash(git push *) and
-Bash(gh pr merge *)). The installer never writes it. install merges only the missing rules and records
-which ones it added; remove deletes only those, so rules you already had survive. Bash(git push *)
-does not catch variants such as "git -C . push".
+Bash(gh pr merge *)); rules you already had survive, because only the recorded ones are removed.
+--deny-profile install is retired: it refuses and exits 1, because the PreToolUse hook now blocks
+destructive commands and sensitive paths itself. The installer also removes the recorded rules on update.
 Without --apply it is a dry run: prints the diff and writes nothing.
 --apply backs up the original to <data-dir>/backups (mode 0600) first, then writes atomically,
 keeping the file mode and following a symlinked settings file. A read-only file is refused.
