@@ -52,7 +52,7 @@ def test_ten_concurrent_stop_processes_exactly_one_block():
 
 
 def test_t6_fast_path_zero_git_processes_when_switch_unset_or_off():
-    """T6 fast path: with the global switch unset or off a due high-risk candidate stays silent and the Stop hook starts zero git processes"""
+    """T6 fast path: with the global switch recorded off (unset means the default, on) a due high-risk candidate stays silent and the Stop hook starts zero git processes"""
     f = Fx()
     try:
         rec = os.path.join(f.dir, "rec-bin")
@@ -73,8 +73,8 @@ def test_t6_fast_path_zero_git_processes_when_switch_unset_or_off():
             r = run("hook-runner", ["Stop"], env={**CLEAN_ENV, "PATH": path, "CLAUDE_PLUGIN_DATA": f.data}, input=json.dumps({"session_id": session, "cwd": f.repo, "stop_hook_active": False}))
             return r.returncode, r.stdout
 
-        assert stop("fast-unset") == (0, "")
-        assert count() == 0, f"unset: {Path(log).read_text()}"
+        unset = stop("fast-unset")  # RDD is on by default: no recorded choice still reminds
+        assert json.loads(unset[1])["decision"] == "block"
         set_review_mode("disable", f)  # reads the mode back through git: not under test
         Path(log).write_text("")
         assert stop("fast-off") == (0, "")

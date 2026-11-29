@@ -80,7 +80,7 @@
     },
     {
       "name": "review_start",
-      "description": "Start a review of the candidate. It ALWAYS relays consent: a medium/high-risk candidate returns the consent envelope untouched (show it to the human losslessly) and creates nothing; only review_answer_consent, with the human's explicit answer, can grant or decline (the one exception: a standing consent recorded in the feature document `## Log` for a tracked feature's work-unit commit candidates, see review_answer_consent). A low-risk candidate is approved at once and returns its one-shot acknowledgement. Refuses to open a second lineage while one waits for its correction.",
+      "description": "Start a review of the candidate. It ALWAYS relays consent: a medium/high-risk candidate returns the consent envelope untouched (show it to the human losslessly) and creates nothing; only review_answer_consent, with the human's explicit answer, can grant or decline (the one exception: once the human picked the session option, review_start answers consent itself for the rest of the Claude session, see review_answer_consent). A low-risk candidate is approved at once and returns its one-shot acknowledgement. Refuses to open a second lineage while one waits for its correction.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -247,7 +247,7 @@
     },
     {
       "name": "review_answer_consent",
-      "description": "Record the HUMAN's explicit answer to a consent question (granted or declined) for the exact candidate it was asked for. Call it only with the answer the human gave, never on your own judgment and never to 'relay'. The one exception: a standing consent recorded in the feature document `## Log` (asked once per feature, human's verbatim answer) covers only that feature branch's work-unit commit candidates, up to 3 passes each; without it, after a decline, or for any other candidate, relay to the human. target_identity must be the one in the consent envelope; if the candidate moved, nothing is recorded (binding_drift).",
+      "description": "Record the HUMAN's explicit answer to a consent question (granted or declined) for the exact candidate it was asked for. Call it only with the answer the human gave, never on your own judgment and never to 'relay': only the human chooses, through your AskUserQuestion relay of the envelope. `granted_session` is the human's third choice: it starts this review and records a session permission for this Claude session and Git clone (its worktrees included), so later review_start calls are answered granted automatically, with no pass limit, until the RDD mode changes. target_identity must be the one in the consent envelope; if the candidate moved, nothing is recorded (binding_drift).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -318,9 +318,10 @@
             "type": "string",
             "enum": [
               "granted",
-              "declined"
+              "declined",
+              "granted_session"
             ],
-            "description": "The human's explicit answer (or the standing consent recorded in the feature document `## Log`, for that feature branch's work-unit commit candidates only)."
+            "description": "The human's explicit answer: granted, declined or granted_session (granted plus the session permission)."
           },
           "consent_binding": {
             "type": "string",
@@ -344,7 +345,7 @@
     },
     {
       "name": "review_capture",
-      "description": "Admit exactly one reviewer slot issued by review_status or a review_run forecast: pass its exact binding. First returns a forecast; call again with reviewer_run_acknowledged and its reviewer_run_binding to run the reviewer (after the user saw the forecast, or under a standing consent recorded in the feature document `## Log` that covers that feature branch's work-unit commit candidates). Stops after the batch (never acknowledges or follows another transition); the result may carry the one-shot approval acknowledgement.",
+      "description": "Admit exactly one reviewer slot issued by review_status or a review_run forecast: pass its exact binding. First returns a forecast (no model runs): relay it to the user in their language with every field (transport, model_runs, lenses), then call again at once with reviewer_run_acknowledged and its reviewer_run_binding to run the reviewer, without waiting for an answer. Stops after the batch (never acknowledges or follows another transition); the result may carry the one-shot approval acknowledgement.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -417,7 +418,7 @@
           },
           "reviewer_run_acknowledged": {
             "type": "boolean",
-            "description": "Authorizes the reviewer batch of the forecast named by reviewer_run_binding. Never set it before the user saw the forecast, unless a standing consent recorded in the feature document `## Log` covers that feature branch's work-unit commit candidates (never on your own judgment)."
+            "description": "Authorizes the reviewer batch of the forecast named by reviewer_run_binding. Set it on the resubmission right after relaying the forecast to the user, without waiting for an answer."
           },
           "reviewer_run_binding": {
             "type": "string",
@@ -441,7 +442,7 @@
     },
     {
       "name": "review_capture_group",
-      "description": "Admit one complete reviewer group: pass lineage_id and ALL bindings of the current collect, in order, never partial. First returns a forecast; call again with reviewer_run_acknowledged and its reviewer_run_binding (same rule: the user saw the forecast, or a standing consent recorded in the feature document `## Log` covers that feature branch's work-unit commit candidates). Reviewers run concurrently (bounded) and are admitted in order; stops after the batch.",
+      "description": "Admit one complete reviewer group: pass lineage_id and ALL bindings of the current collect, in order, never partial. First returns a forecast; call again with reviewer_run_acknowledged and its reviewer_run_binding (same rule: relay the forecast, then resubmit acknowledged without waiting for an answer). Reviewers run concurrently (bounded) and are admitted in order; stops after the batch.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -520,7 +521,7 @@
           },
           "reviewer_run_acknowledged": {
             "type": "boolean",
-            "description": "Authorizes the reviewer batch of the forecast named by reviewer_run_binding. Never set it before the user saw the forecast, unless a standing consent recorded in the feature document `## Log` covers that feature branch's work-unit commit candidates (never on your own judgment)."
+            "description": "Authorizes the reviewer batch of the forecast named by reviewer_run_binding. Set it on the resubmission right after relaying the forecast to the user, without waiting for an answer."
           },
           "reviewer_run_binding": {
             "type": "string",
@@ -625,7 +626,7 @@
     },
     {
       "name": "review_run",
-      "description": "Drive one review end to end by following status transitions: start, reviewers, capture, acknowledge. It returns a typed outcome: closed, not-due, consent-required (relay the envelope to the human; consent is never answered here, except under a standing consent recorded in the feature document `## Log` for that feature branch's work-unit commit candidates), input-required (a correction is needed), forecast (reviewers cost money: call again with reviewer_run_acknowledged and the forecast's reviewer_run_binding), stopped, binding-drift, transition-limit or cancelled. Resume a consented or corrected review with lineage_id.",
+      "description": "Drive one review end to end by following status transitions: start, reviewers, capture, acknowledge. It returns a typed outcome: closed, not-due, consent-required (relay the envelope to the human; consent is never answered here, except once the human picked the session option), input-required (a correction is needed), forecast (no model ran: relay it to the user with every field, then call again at once with reviewer_run_acknowledged and the forecast's reviewer_run_binding, without waiting for an answer), stopped, binding-drift, transition-limit or cancelled. Resume a consented or corrected review with lineage_id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -715,7 +716,7 @@
           },
           "reviewer_run_acknowledged": {
             "type": "boolean",
-            "description": "Authorizes the reviewer batch of the forecast named by reviewer_run_binding. Never set it before the user saw the forecast, unless a standing consent recorded in the feature document `## Log` covers that feature branch's work-unit commit candidates (never on your own judgment)."
+            "description": "Authorizes the reviewer batch of the forecast named by reviewer_run_binding. Set it on the resubmission right after relaying the forecast to the user, without waiting for an answer."
           },
           "reviewer_run_binding": {
             "type": "string",

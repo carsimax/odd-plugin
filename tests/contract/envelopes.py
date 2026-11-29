@@ -95,11 +95,20 @@ def _consent_off_path(s: Any) -> None:
 
 
 def _consent_invocation(s: Any) -> None:
-    s["$defs"]["choice"]["properties"]["invocation"]["pattern"] = r"^review_answer_consent --contract odd-claude\.review-integration/v2 .+ --consent (granted|declined)$"
+    s["$defs"]["choice"]["properties"]["invocation"]["pattern"] = r"^review_answer_consent --contract odd-claude\.review-integration/v2 .+ --consent (granted|declined|granted_session)$"
+
+
+def _consent_session_choice(s: Any) -> None:
+    c = s["properties"]["choices"]
+    c["minItems"] = c["maxItems"] = 3
+    c["prefixItems"].append({"$ref": "#/$defs/choice_granted_session"})
+    s["$defs"]["choice_granted_session"] = {"allOf": [{"$ref": "#/$defs/choice"}], "properties": {"answer": {"const": "granted_session"}}}
+    s["$defs"]["choice"]["properties"]["answer"]["enum"].append("granted_session")
 
 
 CONSENT_PATCHES = [
     SchemaPatch("consent.off_path", "L34/L36: the off path is the real `odd-claude review-mode disable` of this installation, not the reference CLI line.", _consent_off_path),
+    SchemaPatch("consent.session_choice", "S4c: the consent question has a third choice, the session standing permission (granted_session), that the reference schema does not know.", _consent_session_choice),
     SchemaPatch("consent.invocation", "L34/L36: a choice's invocation is the review_answer_consent tool call with its flag text, not a reference CLI line.", _consent_invocation),
 ]
 

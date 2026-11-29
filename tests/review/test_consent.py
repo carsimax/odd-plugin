@@ -20,10 +20,12 @@ def base(**kw):
     return {"cwd": "/r", "targetIdentity": ID, "projection": "workspace", "riskLevel": "high", "changedFiles": 1, "changedLines": 1, "riskEvidence": [], "targetArgs": ["--target", "current-changes"], **kw}
 
 
-def test_envelope_has_exactly_two_ordered_choices_whose_invocations_differ_only_by_the_answer():
+def test_envelope_has_exactly_three_ordered_choices_whose_invocations_differ_only_by_the_answer():
     e = build_consent_envelope({"cwd": "/my repo", "targetIdentity": ID, "projection": "staged", "riskLevel": "medium", "changedFiles": 2, "changedLines": 9, "riskEvidence": ["x"], "targetArgs": ["--target", "current-changes"]})
-    assert len(e["choices"]) == 2
-    a, b = e["choices"]
+    assert len(e["choices"]) == 3
+    a, b, c = e["choices"]
+    assert c["answer"] == "granted_session" and c["invocation"].endswith(" --consent granted_session")
+    assert c["invocation"].removesuffix(" --consent granted_session") == a["invocation"].removesuffix(" --consent granted")
     assert a["invocation"].removesuffix(" --consent granted") == b["invocation"].removesuffix(" --consent declined")
     assert a["invocation"].endswith(" --consent granted") and b["invocation"].endswith(" --consent declined")
     assert "--cwd '/my repo' " in a["invocation"]

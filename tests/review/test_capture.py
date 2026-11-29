@@ -282,7 +282,7 @@ def test_plan_correction_returns_the_frozen_severe_findings_the_budget_and_the_a
     assert plan["ok"] is True
     assert [f["id"] for f in plan["findings"]] == ["R1-1"]
     assert plan["budget"] == 15
-    assert plan["attempts_remaining"] == 2
+    assert plan["attempts_remaining"] == 1
     assert plan["allowed_paths"] == ["a.txt"]
     assert plan["ledger_hash"] == correction["record"]["ledger_hash"]
     assert plan["revision"] == correction["revision"]
@@ -314,55 +314,20 @@ FAIL_REGRESSION = {"correction_regression": {"passed": False, "evidence": ["brok
 
 
 @pytest.mark.parametrize("over", [FAIL_CRITERIA, FAIL_REGRESSION])
-def test_a_validator_that_fails_either_check_reopens_the_second_correction_its_failure_escalates_and_a_third_is_refused(to_correction, over):
+def test_a_validator_that_fails_either_check_escalates_the_single_correction_attempt_is_never_reopened(to_correction, over):
     fx, lineage, correction = to_correction()
     first = edit_a(fx, A_CHANGED.replace("one\n", "ONE\n", 1))
     v1 = good(C.begin_correction_validation(fx.repository, lineage, correction["revision"], first))
-    reopened = good(C.capture_validator_result(fx.common_dir, lineage, v1["revision"], {"result": validator_result(v1["record"], **over), "correctionCandidateTree": first["candidateTree"]}))
-    assert reopened["state"] == "correction_required"
-    assert reopened["next"] == "correction_required"
-    assert "ackToken" not in reopened
-    assert reopened["record"]["correction_attempts"] == 1
-    assert reopened["record"]["target_identity"] == first["identity"]
-    assert reopened["record"]["original_target_identity"] == correction["record"]["target_identity"]
-    assert not any(e["role"] == "validator" for e in reopened["record"]["admitted_role_results"])
-    assert reopened["record"]["fix_finding_ids"] == correction["record"]["fix_finding_ids"]
-    assert "correction_target_identity" not in reopened["record"]
-    plan = C.plan_correction(fx.common_dir, lineage)
-    assert plan["ok"] and plan["attempts_remaining"] == 1
-
-    refused(C.begin_correction_validation(fx.repository, lineage, reopened["revision"], first), "correction_unavailable")
-
-    second = edit_a(fx, A_CHANGED.replace("one\n", "UNO\n", 1))
-    v2 = good(C.begin_correction_validation(fx.repository, lineage, reopened["revision"], second))
-    assert v2["state"] == "validating"
-    assert v2["record"]["correction_attempts"] == 2
-    s2 = good(C.capture_validator_result(fx.common_dir, lineage, v2["revision"], {"result": validator_result(v2["record"], **over), "correctionCandidateTree": second["candidateTree"]}))
-    assert s2["state"] == "escalated"
-    assert s2["next"] == "escalated"
-    assert "ackToken" not in s2
-    assert re.search(r"targeted validator", s2["record"]["escalation_reason"])
-    assert s2["record"]["correction_attempts"] == 2
-    assert s2["record"]["original_target_identity"] == correction["record"]["target_identity"]
+    esc = good(C.capture_validator_result(fx.common_dir, lineage, v1["revision"], {"result": validator_result(v1["record"], **over), "correctionCandidateTree": first["candidateTree"]}))
+    assert esc["state"] == "escalated"
+    assert esc["next"] == "escalated"
+    assert "ackToken" not in esc
+    assert re.search(r"targeted validator", esc["record"]["escalation_reason"])
+    assert esc["record"]["correction_attempts"] == 1
+    assert esc["record"]["original_target_identity"] == correction["record"]["target_identity"]
     refused(C.plan_correction(fx.common_dir, lineage), "illegal_state")
-    refused(C.begin_correction_validation(fx.repository, lineage, s2["revision"], edit_a(fx, A_CHANGED.replace("one\n", "EINS\n", 1))), "illegal_state")
-    unchanged(fx, lineage, s2["revision"])
-
-
-def test_the_second_correction_can_be_approved_the_approval_binds_the_second_corrected_candidate(to_correction):
-    fx, lineage, correction = to_correction()
-    first = edit_a(fx, A_CHANGED.replace("one\n", "ONE\n", 1))
-    v1 = good(C.begin_correction_validation(fx.repository, lineage, correction["revision"], first))
-    reopened = good(C.capture_validator_result(fx.common_dir, lineage, v1["revision"], {"result": validator_result(v1["record"], **FAIL_CRITERIA), "correctionCandidateTree": first["candidateTree"]}))
-    second = edit_a(fx, A_CHANGED.replace("one\n", "UNO\n", 1))
-    v2 = good(C.begin_correction_validation(fx.repository, lineage, reopened["revision"], second))
-    done = good(C.capture_validator_result(fx.common_dir, lineage, v2["revision"], {"result": validator_result(v2["record"]), "correctionCandidateTree": second["candidateTree"]}))
-    assert done["state"] == "approved"
-    assert TOKEN.match(done["ackToken"])
-    assert done["record"]["correction_attempts"] == 2
-    assert done["record"]["target_identity"] == second["identity"]
-    assert done["record"]["candidate_tree"] == second["candidateTree"]
-    assert done["record"]["original_target_identity"] == correction["record"]["target_identity"]
+    refused(C.begin_correction_validation(fx.repository, lineage, esc["revision"], edit_a(fx, A_CHANGED.replace("one\n", "UNO\n", 1))), "illegal_state")
+    unchanged(fx, lineage, esc["revision"])
 
 
 def test_a_lineage_persisted_before_the_change_one_attempt_validating_still_reads_and_resumes_to_approved(to_correction):
@@ -579,13 +544,13 @@ def test_preview_correction_validation_writes_nothing_capture_correction_result_
     refused(C.capture_correction_result(fx.repository, lineage, s["revision"], corrected, {"result": result}), "illegal_state")
 
 
-def test_a_failing_validator_through_capture_correction_result_reopens_the_second_correction_in_one_transition(to_correction):
+def test_a_failing_validator_through_capture_correction_result_escalates_in_one_transition(to_correction):
     fx, lineage, correction = to_correction()
     c2 = edit_a(fx, A_CHANGED.replace("one\n", "ONE\n", 1))
     p2 = C.preview_correction_validation(fx.repository, lineage, correction["revision"], c2)
     assert p2["ok"] is True
     e = good(C.capture_correction_result(fx.repository, lineage, correction["revision"], c2, {"result": validator_result(p2["record"], **FAIL_CRITERIA)}))
-    assert e["state"] == "correction_required"
+    assert e["state"] == "escalated"
     assert e["record"]["correction_attempts"] == 1
     assert e["record"]["target_identity"] == c2["identity"]
     assert read_state(fx.common_dir, lineage)["revision"] == e["revision"]

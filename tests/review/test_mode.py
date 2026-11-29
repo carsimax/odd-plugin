@@ -47,10 +47,18 @@ def tree(d) -> list[str]:
     return out
 
 
-def test_default_is_off_nothing_stored_nothing_set_source_default(f, tmp_path):
-    assert read_review_mode(f.repo, f.opts) == {"effective": "off", "source": "default", "global": "unset", "cloneLocal": "unset", "problems": []}
-    assert read_review_mode(None, f.opts)["effective"] == "off"
-    assert read_review_mode(f.repo, ModeOptions(env={"ODD_CLAUDE_HOME": os.path.join(f.data, "nohome")}))["effective"] == "off"
+def test_default_is_on_nothing_stored_nothing_set_source_default(f, tmp_path):
+    assert read_review_mode(f.repo, f.opts) == {"effective": "on", "source": "default", "global": "unset", "cloneLocal": "unset", "problems": []}
+    assert read_review_mode(None, f.opts)["effective"] == "on"
+    assert read_review_mode(f.repo, ModeOptions(env={"ODD_CLAUDE_HOME": os.path.join(f.data, "nohome")}))["effective"] == "on"
+    assert is_global_mode_on(f.opts) is True
+
+
+def test_a_recorded_global_off_wins_over_the_default_and_an_old_state_file_stays_readable(f):
+    Path(f.data).mkdir()
+    Path(f.data, "review-mode.json").write_text(json.dumps({"version": 1, "sessionId": "review-mode", "data": {"mode": "off"}}))
+    assert read_review_mode(f.repo, f.opts)["effective"] == "off"
+    assert is_global_mode_on(f.opts) is False
 
 
 def test_global_enable_disable_on_only_after_enable_off_again_after_disable(f):
@@ -267,11 +275,11 @@ def test_dubious_ownership_classifier_a_warning_line_is_not_the_fatal_line(f, mo
     assert e.value.code == "not_a_repository"
 
 
-def test_is_global_mode_on_is_true_only_for_a_readable_global_on_and_agrees_with_read_review_mode_for_every_state(tmp_path):
+def test_is_global_mode_on_is_false_only_for_a_recorded_or_damaged_global_and_agrees_with_read_review_mode_for_every_state(tmp_path):
     opts = ModeOptions(data_dir=str(tmp_path))
     file = tmp_path / "review-mode.json"
     envelope = lambda data, version=1: json.dumps({"version": version, "sessionId": "review-mode", "data": data})  # noqa: E731
-    assert is_global_mode_on(opts) is False
+    assert is_global_mode_on(opts) is True  # never written: the default (on)
     file.write_text(envelope({"mode": "on"}))
     assert is_global_mode_on(opts) is True
     assert read_review_mode(None, opts)["effective"] == "on"
@@ -287,13 +295,13 @@ def test_is_global_mode_on_is_true_only_for_a_readable_global_on_and_agrees_with
 
 def test_is_global_mode_on_defaults_to_the_environment_state_options(tmp_path):
     assert is_global_mode_on() in (True, False)
-    assert is_global_mode_on(StateOptions(data_dir=str(tmp_path))) is False
+    assert is_global_mode_on(StateOptions(data_dir=str(tmp_path))) is True
 
 
 def test_mode_files_are_byte_exact_and_private(f):
     set_review_mode("enable", "global", f.repo, f.opts)
     g = Path(f.data, "review-mode.json")
-    assert g.read_text() == '{\n  "version": 1,\n  "sessionId": "review-mode",\n  "data": {\n    "mode": "on"\n  }\n}\n'
+    assert g.read_text() == '{\n  "version": 1,\n  "sessionId": "review-mode",\n  "data": {\n    "mode": "on",\n    "epoch": 1\n  }\n}\n'
     set_review_mode("disable", "clone", f.repo, f.opts)
     c = Path(clone_mode_path(f.common))
     assert c.read_text() == '{"schema":"odd-claude.review-mode-override/v1","mode":"off"}\n'

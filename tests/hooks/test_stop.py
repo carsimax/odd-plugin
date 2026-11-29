@@ -32,8 +32,11 @@ def make(tmp_path, name, dirty):
     return Fx(d, dirty)
 
 
-def test_rdd_off_the_default_a_due_candidate_never_blocks_and_the_output_is_empty(fx):
-    assert pair(fx.stop()) == SILENT
+def test_rdd_on_by_default_a_due_candidate_blocks_once_without_any_recorded_choice(fx):
+    assert json.loads(fx.stop().stdout)["decision"] == "block"
+
+
+def test_a_recorded_rdd_off_wins_over_the_default_a_due_candidate_never_blocks_and_the_output_is_empty(fx):
     fx.mode("disable")
     assert pair(fx.stop()) == SILENT
 
@@ -59,7 +62,8 @@ def test_rdd_on_and_a_high_risk_candidate_is_due_one_block_once_per_session_and_
     for t in re.findall(r"\breview_[a-z_]+\b", reason.replace("mcp__odd-review__", "")):
         assert t in REVIEW_TOOL_NAMES, t
     assert "relay it to the human losslessly and never answer it on the human's behalf" in reason
-    assert "standing consent recorded in the feature document `## Log`" in reason
+    assert "`## Log`" not in reason and "standing consent" not in reason
+    assert 'session option of that question ("granted_session")' in reason
     assert "never runs review start itself" in reason
     assert "once per session and candidate" in reason
     assert pair(fx.stop()) == SILENT  # same session, same candidate

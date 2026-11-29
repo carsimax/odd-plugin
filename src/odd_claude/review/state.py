@@ -30,7 +30,9 @@ from ..lib.js import js_keys, js_number, js_trim
 from .canonical import _js_string, domain_hash
 
 STATE_SCHEMA = "odd-claude.review-state/v2"
-MAX_CORRECTION_ATTEMPTS = 2
+MAX_CORRECTION_ATTEMPTS = 1  # upstream MaxCompactCorrectionAttempts
+#: Records written under the old limit of 2 stay readable; only new corrections obey MAX_CORRECTION_ATTEMPTS.
+LEGACY_MAX_CORRECTION_ATTEMPTS = 2
 MAX_ADMITTED_ROLE_RESULTS = 6
 MAX_CORRECTION_CHANGED_LINES = 200
 
@@ -340,8 +342,8 @@ def validate_state_record(input: Any) -> dict:
     if _non_neg_int(ocl) and not _seq(_g(o, "correction_budget"), correction_budget(ocl)):
         errors.append("correction_budget does not match original_changed_lines")
     ca = _g(o, "correction_attempts")
-    if not _non_neg_int(ca) or ca > MAX_CORRECTION_ATTEMPTS:
-        errors.append(f"correction_attempts must be an integer from 0 to {MAX_CORRECTION_ATTEMPTS}")
+    if not _non_neg_int(ca) or ca > LEGACY_MAX_CORRECTION_ATTEMPTS:
+        errors.append(f"correction_attempts must be an integer from 0 to {LEGACY_MAX_CORRECTION_ATTEMPTS}")
     if not isinstance(_g(o, "burned"), bool):
         errors.append("burned must be a boolean")
     created, updated = _g(o, "created_at"), _g(o, "updated_at")
@@ -546,7 +548,7 @@ def validate_state_record(input: Any) -> dict:
         if not fix_ids:
             errors.append("correction_required requires fix_finding_ids")
         # A reopened correction (a failed validation with attempts left) carries the attempts already spent, never the last allowed one.
-        if attempts_n >= MAX_CORRECTION_ATTEMPTS or has("actual_correction_lines"):
+        if attempts_n >= LEGACY_MAX_CORRECTION_ATTEMPTS or has("actual_correction_lines"):
             errors.append("correction_required precedes the correction attempt")
     if st == "validating":
         if not fix_ids:

@@ -758,28 +758,18 @@ def test_an_escalated_correction_binds_the_corrected_candidate_a_run_without_lin
     original = state_of(r, lineage)["target_identity"]
     r.write("a.txt", FIXED_A)
     f = is_(run_review(inp(r, lineageId=lineage), deps), "forecast")
-    reopened = is_(run_review(inp(r, lineageId=lineage, reviewerRunAcknowledged=True, reviewerRunBinding=f["reviewer_run_binding"]), deps), "input-required")
-    assert reopened["lineage_id"] == lineage
-    assert reopened["correction"]["attempts_remaining"] == 1
-    assert reopened["correction"]["allowed_paths"] == ["a.txt"]
-    mid = state_of(r, lineage)
-    assert mid["state"] == "correction_required"
-    assert mid["correction_attempts"] == 1
-    assert mid["original_target_identity"] == original
-    r.write("a.txt", "UNO\nTWO\nthree\nfour\nfive\n")
-    f2 = is_(run_review(inp(r, lineageId=lineage), deps), "forecast")
-    esc = is_(run_review(inp(r, lineageId=lineage, reviewerRunAcknowledged=True, reviewerRunBinding=f2["reviewer_run_binding"]), deps), "stopped")
-    assert esc["reason_code"] == "escalated"
+    esc = is_(run_review(inp(r, lineageId=lineage, reviewerRunAcknowledged=True, reviewerRunBinding=f["reviewer_run_binding"]), deps), "stopped")
+    assert esc["reason_code"] == "escalated", "one correction attempt: a failed validation escalates"
     rec = state_of(r, lineage)
     assert rec["state"] == "escalated"
-    assert rec["correction_attempts"] == 2
+    assert rec["correction_attempts"] == 1
     assert rec["target_identity"] != original
     assert rec["original_target_identity"] == original
     again = is_(run_review(inp(r), deps), "stopped")
     assert again["reason_code"] == "escalated"
     assert again["lineage_id"] == lineage
     assert list_lineages(r.common_dir)["lineages"] == [lineage], "no new review was offered"
-    assert len(calls.prompts) == 3
+    assert len(calls.prompts) == 2
     assert is_target_consumed(r.common_dir, rec["target_identity"])["consumed"] is False
 
 
@@ -945,36 +935,23 @@ def test_a2_commit_the_reviewed_work_then_correct_in_the_worktree_base_is_the_re
     assert is_target_consumed(r.common_dir, rec["target_identity"])["status"] == "not_consumed"
 
 
-def test_s2_commit_the_reviewed_work_the_first_correction_fails_the_second_correction_on_the_same_base_validates(r):
+def test_s2_commit_the_reviewed_work_a_failing_correction_escalates_on_the_same_base_and_burns_nothing(r):
     failing = {"riskAssessor": assess("medium"), "runner": fake_runner(findings={"risk": [SEVERE]}, validator_fails=True)[1]}
     lineage = to_correction_required(r, failing)
     rec = state_of(r, lineage)
     git(r.repo, "commit", "-q", "-am", "reviewed work")
     r.write("a.txt", FIXED_A)
-    first = is_(forecast_then_run(r, lineage, failing)[1], "input-required")
-    assert first["correction"]["attempts_remaining"] == 1
-    mid = state_of(r, lineage)
-    assert mid["state"] == "correction_required"
-    assert mid["correction_attempts"] == 1
-    assert mid["original_target_identity"] == rec["target_identity"]
-    passing = {"riskAssessor": assess("medium"), "runner": fake_runner()[1]}
-    r.write("a.txt", "UNO\nTWO\nthree\nfour\nfive\n")
-    pending = pending_correction_lineage(r.repo, {"kind": "current-changes", "projection": "workspace"})
-    assert pending is not None and pending["rec"]["lineage_id"] == lineage, "the reopened lineage is still the pending correction"
-    lineageless = run_review(inp(r), passing)
-    assert lineageless["lineage_id"] == lineage, "a run without lineage reports the reopened lineage, never a new review"
-    assert lineageless["outcome"] != "closed"
-    closed = is_(forecast_then_run(r, lineage, passing)[1], "closed")
+    out = is_(forecast_then_run(r, lineage, failing)[1], "stopped")
+    assert out["reason_code"] == "escalated"
     after = state_of(r, lineage)
-    assert after["state"] == "approved"
-    assert after["correction_attempts"] == 2
+    assert after["state"] == "escalated"
+    assert after["correction_attempts"] == 1
     assert after["original_target_identity"] == rec["target_identity"]
     assert after["base_tree"] == rec["base_tree"]
-    assert is_target_consumed(r.common_dir, closed["target_identity"])["status"] == "consumed"
-    assert is_target_consumed(r.common_dir, rec["target_identity"])["status"] == "not_consumed"
+    assert after["burned"] is False
 
 
-def test_s2_a_record_in_validating_attempts_1_resumes_and_a_failing_validator_reopens_the_second_correction(r):
+def test_s2_a_record_in_validating_attempts_1_resumes_and_a_failing_validator_escalates(r):
     failing = {"riskAssessor": assess("medium"), "runner": fake_runner(findings={"risk": [SEVERE]}, validator_fails=True)[1]}
     lineage = to_correction_required(r, failing)
     r.write("a.txt", FIXED_A)
@@ -982,10 +959,10 @@ def test_s2_a_record_in_validating_attempts_1_resumes_and_a_failing_validator_re
     began = begin_correction_validation(resolve_repository(r.repo), lineage, state_of(r, lineage)["revision"], {"candidateTree": frozen["snapshot"]["candidateTree"], "identity": frozen["snapshot"]["identity"]})
     assert began["ok"] is True
     assert state_of(r, lineage)["state"] == "validating"
-    out = is_(forecast_then_run(r, lineage, failing)[1], "input-required")
-    assert out["correction"]["attempts_remaining"] == 1
+    out = is_(forecast_then_run(r, lineage, failing)[1], "stopped")
+    assert out["reason_code"] == "escalated"
     rec = state_of(r, lineage)
-    assert rec["state"] == "correction_required"
+    assert rec["state"] == "escalated"
     assert rec["correction_attempts"] == 1
 
 
@@ -1543,28 +1520,6 @@ def test_s3_b1_refuter_slot_view_shows_resolved_route_balanced_opus_medium_econo
     is_(done, "closed")
     assert [f"{v['role']}:{v['model']}/{v['effort']}" for v in forecast["reviewers"]] == [f"refuter:{want}"]
     assert route_of(calls) == {"refuter": want}
-
-
-def test_s2_after_a_reopened_correction_a_base_that_is_none_of_base_candidate_original_is_binding_drift_base_nothing_written(r):
-    calls, runner = fake_runner(findings={"risk": [SEVERE]}, validator_fails=True)
-    deps = {"riskAssessor": assess("medium"), "runner": runner}
-    lineage = to_correction_required(r, deps)
-    git(r.repo, "commit", "-q", "-am", "reviewed work")
-    r.write("a.txt", FIXED_A)
-    is_(forecast_then_run(r, lineage, deps)[1], "input-required")
-    assert state_of(r, lineage)["correction_attempts"] == 1
-    r.write("b.txt", "unrelated\n")
-    git(r.repo, "add", "b.txt")
-    git(r.repo, "commit", "-q", "-m", "unrelated")
-    r.write("a.txt", "UNO\nTWO\nthree\nfour\nfive\n")
-    before = state_of(r, lineage)["revision"]
-    spawned = len(calls.prompts)
-    out = is_(run_review(inp(r, lineageId=lineage), deps), "binding-drift")
-    assert out["field"] == "base"
-    after = state_of(r, lineage)
-    assert after["revision"] == before, "nothing written"
-    assert after["state"] == "correction_required"
-    assert len(calls.prompts) == spawned, "no reviewer ran"
 
 
 # ---- extras: capture mode, pending_correction_lineage on a clean store ----

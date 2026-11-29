@@ -151,7 +151,11 @@ def test_consent_envelope_one_command_constant_invocations_derive_from_it():
 
     def patch(s):
         s["properties"]["off_path"]["properties"]["command"]["const"] = off_path_command()
-        s["$defs"]["choice"]["properties"]["invocation"]["pattern"] = "^review_answer_consent --contract odd-claude\\.review-integration/v2 .+ --consent (granted|declined)$"
+        s["$defs"]["choice"]["properties"]["invocation"]["pattern"] = "^review_answer_consent --contract odd-claude\\.review-integration/v2 .+ --consent (granted|declined|granted_session)$"
+        s["properties"]["choices"].update(minItems=3, maxItems=3)  # S4c: the third, session choice
+        s["properties"]["choices"]["prefixItems"].append({"$ref": "#/$defs/choice_session"})
+        s["$defs"]["choice_session"] = {"allOf": [{"$ref": "#/$defs/choice"}], "properties": {"answer": {"const": "granted_session"}}}
+        s["$defs"]["choice"]["properties"]["answer"]["enum"].append("granted_session")
 
     assert check("consent-v3.schema.json", patch, encode_start_envelope({"status": "consent_required", "envelope": env})) == []
 

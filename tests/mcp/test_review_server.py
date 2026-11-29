@@ -269,7 +269,7 @@ def test_review_inspect_lists_lineages_and_the_rdd_mode_an_unreadable_lineage_is
     call = make_server(f, "low")
     empty = good(call("review_inspect"))
     assert empty["lineages"] == []
-    assert empty["rdd_mode"]["effective"] == "off", "RDD is off by default"
+    assert (empty["rdd_mode"]["effective"], empty["rdd_mode"]["source"]) == ("on", "default"), "RDD is on by default"
     assert empty["truncated"] is False
     started = good(call("review_start"))
     one = good(call("review_inspect"))
@@ -314,7 +314,7 @@ def test_review_start_always_relays_medium_risk_returns_the_untouched_consent_en
     env = good(call("review_start"))
     assert env["action"] == "consent_required"
     assert env["contract"] == REVIEW_CONTRACT
-    assert len(env["choices"]) == 2
+    assert [c["answer"] for c in env["choices"]] == ["granted", "declined", "granted_session"]
     for c in env["choices"]:
         assert c["invocation"].startswith("review_answer_consent --contract "), c["invocation"]
     assert env["off_path"]["command"] == off_path_command()

@@ -127,7 +127,7 @@ def test_correction_budget_rejects_negative_and_non_integer():
 
 
 def test_constants():
-    assert (MAX_CORRECTION_ATTEMPTS, MAX_ADMITTED_ROLE_RESULTS, MAX_CORRECTION_CHANGED_LINES) == (2, 6, 200)
+    assert (MAX_CORRECTION_ATTEMPTS, MAX_ADMITTED_ROLE_RESULTS, MAX_CORRECTION_CHANGED_LINES) == (1, 6, 200)  # one correction attempt per lineage (upstream); the changed-lines budget is unchanged
     assert STATE_SCHEMA == "odd-claude.review-state/v2"
 
 
@@ -689,34 +689,30 @@ def test_validate_rejects_a_validating_record_whose_correction_candidate_equals_
     rejects(mutate(v, lambda o: o.update(correction_target_identity=o["target_identity"])), "unchanged|equal|same")
 
 
-def test_reopen_correction_a_failed_first_validation_reopens_the_second_cannot():
+def test_reopen_correction_the_single_correction_attempt_is_never_reopened_a_failed_validation_escalates():
     v1 = ok(begin_validation(to_correction_required(), {"actualCorrectionLines": 2, "correctionTargetIdentity": sha("4"), "correctionCandidateTree": CORRECTED_TREE, "now": T1}))["record"]
     assert validate_state_record(v1)["ok"] is True
-    r1 = ok(reopen_correction(v1, {"now": T1}))["record"]
-    assert r1["state"] == "correction_required"
-    assert r1["correction_attempts"] == 1
-    assert r1["target_identity"] == sha("4")
-    assert r1["candidate_tree"] == CORRECTED_TREE
-    assert r1["original_target_identity"] == sha("1")
-    for k in ("correction_target_identity", "correction_candidate_tree", "actual_correction_lines"):
-        assert k not in r1, k
-    assert r1["fix_finding_ids"] == v1["fix_finding_ids"]
-    assert validate_state_record(r1) == {"ok": True, "record": r1}
-    v2 = ok(begin_validation(r1, {"actualCorrectionLines": 1, "correctionTargetIdentity": sha("6"), "correctionCandidateTree": hex_("e", 40), "now": T1}))["record"]
-    assert v2["correction_attempts"] == 2
-    assert validate_state_record(v2) == {"ok": True, "record": v2}
-    assert code_of(reopen_correction(v2, {"now": T1})) == "illegal_state"
-    esc = ok(escalate(ok(admit_validator_result(v2, {"resultHash": sha("5"), "now": T1}))["record"], {"reason": "x", "now": T1, "correctionCandidateTree": hex_("e", 40)}))["record"]
+    assert v1["correction_attempts"] == 1
+    assert code_of(reopen_correction(v1, {"now": T1, "correctionCandidateTree": CORRECTED_TREE})) == "illegal_state"
+    esc = ok(escalate(ok(admit_validator_result(v1, {"resultHash": sha("5"), "now": T1}))["record"], {"reason": "x", "now": T1, "correctionCandidateTree": CORRECTED_TREE}))["record"]
     assert esc["original_target_identity"] == sha("1"), "the first reviewed candidate stays the history"
     assert validate_state_record(esc)["ok"] is True
     assert code_of(require_correction(esc, {"now": T1, "fixFindingIds": ["R3-001"]})) == "illegal_state"
 
 
+def test_records_written_under_the_old_limit_of_two_attempts_stay_readable():
+    v1 = ok(begin_validation(to_correction_required(), {"actualCorrectionLines": 2, "correctionTargetIdentity": sha("4"), "correctionCandidateTree": CORRECTED_TREE, "now": T1}))["record"]
+    reopened = mutate(to_correction_required(), lambda o: o.update(correction_attempts=1))  # a reopened correction of the old flow
+    assert validate_state_record(reopened)["ok"] is True
+    assert validate_state_record(mutate(v1, lambda o: o.update(correction_attempts=2)))["ok"] is True
+    assert code_of(require_correction(reopened, {"now": T1, "fixFindingIds": ["R3-001"]})) == "illegal_state"
+
+
 def test_reopen_correction_refuses_without_a_corrected_tree_and_from_other_states():
     no_tree = ok(begin_validation(to_correction_required(), {"actualCorrectionLines": 2, "now": T1}))["record"]
-    assert code_of(reopen_correction(no_tree, {"now": T1})) == "invalid_input"
+    assert code_of(reopen_correction(no_tree, {"now": T1})) == "illegal_state", "the attempts check comes first: the single attempt is spent"
     assert code_of(reopen_correction(start_reviewing(), {"now": T1})) == "illegal_state"
-    assert code_of(reopen_correction(no_tree, {"now": T1, "correctionCandidateTree": "zz"})) == "invalid_input"
+    assert code_of(reopen_correction(no_tree, {"now": T1, "correctionCandidateTree": "zz"})) == "illegal_state"
 
 
 # ---- extra cases for the JS-isms the port had to reproduce ----

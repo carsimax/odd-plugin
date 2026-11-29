@@ -43,11 +43,11 @@ def cli(argv, env=None, cwd=None):
     return review_mode_cli(argv, {} if env is None else env, cwd)
 
 
-def test_status_defaults_to_off_is_read_only_and_names_both_sources(fx):
+def test_status_defaults_to_on_is_read_only_and_names_both_sources(fx):
     r = cli(["status", "--cwd", fx.repo, "--data-dir", fx.data])
     assert r.exit_code == 0
     assert r.stderr == ""
-    assert "review-driven development: off (decided by default)" in r.stdout
+    assert "review-driven development: on (decided by default)" in r.stdout
     import re
 
     assert re.search(r"global:\s+unset", r.stdout)
@@ -113,7 +113,7 @@ def test_the_working_directory_defaults_to_the_process_cwd_and_env_data_dir_is_h
     r = cli(["enable"], {"ODD_CLAUDE_DATA": fx.data})
     assert r.exit_code == 0 and "on (decided by global)" in r.stdout
     assert cli(["status"], {"ODD_CLAUDE_DATA": fx.data}).stdout.startswith("review-driven development: on (decided by global)")
-    assert cli(["status", "--cwd", fx.repo], {"ODD_CLAUDE_DATA": fx.dir + "/other"}).stdout.startswith("review-driven development: off")
+    assert cli(["status", "--cwd", fx.repo], {"ODD_CLAUDE_DATA": fx.dir + "/other"}).stdout.startswith("review-driven development: on (decided by default)")
 
 
 # ---- process level ----

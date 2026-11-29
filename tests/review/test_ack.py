@@ -499,9 +499,9 @@ def test_an_empty_store_scans_clean(d):
 
 def test_budget_status_reuses_the_state_budget_and_attempt_cap(d):
     a = seed_low(d, 19)
-    assert budget_status(a.record) == {"correctionBudget": 3, "actualCorrectionLines": 0, "linesRemaining": 3, "attempts": 0, "attemptsRemaining": 2}
+    assert budget_status(a.record) == {"correctionBudget": 3, "actualCorrectionLines": 0, "linesRemaining": 3, "attempts": 0, "attemptsRemaining": 1}
     assert budget_status({**a.record, "correction_attempts": 1, "actual_correction_lines": 2}) == {
-        "correctionBudget": 3, "actualCorrectionLines": 2, "linesRemaining": 1, "attempts": 1, "attemptsRemaining": 1}
+        "correctionBudget": 3, "actualCorrectionLines": 2, "linesRemaining": 1, "attempts": 1, "attemptsRemaining": 0}
     assert budget_status({**a.record, "correction_attempts": 5, "actual_correction_lines": 9}) == {
         "correctionBudget": 3, "actualCorrectionLines": 9, "linesRemaining": 0, "attempts": 5, "attemptsRemaining": 0}
 
