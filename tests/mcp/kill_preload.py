@@ -1,11 +1,11 @@
-"""Test-only crash injection for the REAL Python MCP server process (the twin of plugins/odd-claude/src/contract/kill-preload.testkit.ts):
+"""Test-only crash injection for the REAL Python MCP server process:
 `python -P tests/mcp/kill_preload.py` patches `os`/`shutil` in that process only, then runs `odd_claude.mcp.review_server` as `__main__`.
 It never patches production code on disk. Environment (all required, otherwise nothing is patched):
   ODD_KILL_CD    <git-common-dir>: only filesystem calls under it are counted (the LOCK directory is excluded)
   ODD_KILL_ARM   a path OUTSIDE ODD_KILL_CD; counting starts when that file exists
   ODD_KILL_LOG   a path OUTSIDE ODD_KILL_CD; after every counted call it is rewritten with {"n":..,"labels":[..]}
   ODD_KILL_AT    k >= 1: SIGKILL this process right before (ODD_KILL_PHASE=before) or right after (=after) the k-th call; 0 only counts
-The kill is `os.kill(pid, SIGKILL)`: no handler, no flush, no `finally`, exactly kill -9. Counted calls and labels mirror the node injector:
+The kill is `os.kill(pid, SIGKILL)`: no handler, no flush, no `finally`, exactly kill -9. Counted calls and labels:
 open/write/fsync/fchmod/close of a tracked fd, rename (`os.replace` counts as a rename), mkdir, unlink, rmdir and a recursive remove (`rm`)."""
 import json
 import os

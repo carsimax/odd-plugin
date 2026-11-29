@@ -1,4 +1,4 @@
-"""The doctor CLI: exit code follows `ok`, --json prints the schema-1 report; parity of the shared items is in test_diff_doctor."""
+"""The doctor CLI: exit code follows `ok`, --json prints the schema-1 report."""
 import json
 import platform
 

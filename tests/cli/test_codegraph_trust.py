@@ -1,4 +1,4 @@
-"""The codegraph-trust CLI (no v9 spec): trust, list, untrust, errors; parity is in test_diff_codegraph_trust."""
+"""The codegraph-trust CLI (no v9 spec): trust, list, untrust, errors."""
 import os
 
 from odd_claude.cli.codegraph_trust import codegraph_trust_cli

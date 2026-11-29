@@ -1,6 +1,5 @@
 """Shared helpers for the review-engine tests (owned by the review T1 unit; later review test files import them with
-`from review.conftest import ...`). The v9 oracle lives in `lib.v9_oracle` (`v9`, `v9_many`, `needs_v9`; `module` may be
-`"review/<file>"` for dist/review/<file>.js).
+`from review.conftest import ...`).
 
 Fixtures:
   store_root   `<tmp>/odd-plugin/review-transactions/v2` (not created), as the lock/store tests lay it out.
@@ -11,7 +10,6 @@ Helpers:
   age(path, ms)  sets mtime of `path` (and its owner.json when present) `ms` into the past.
   tree_hash(path)  sha256 over names, modes and contents of a tree (to assert "left untouched").
   read_json(path), clone(v), list_files(dir, suffix), VENDOR_ROOT / INTEGRATION_ROOT / MIRROR_ROOT / REPO_ROOT.
-  py_oracle_err(fn, *args)  runs `fn`; returns its result, or `{"__error__": str(e)}` when it raises (the oracle's error shape).
   dead_pid()  re-exported from the lib tests (a reaped child's pid).
 """
 import hashlib
@@ -50,13 +48,6 @@ def clone(v):
 
 def list_files(d, suffix: str) -> list[Path]:
     return sorted(Path(d).glob(f"*{suffix}"))
-
-
-def py_oracle_err(fn, *args):
-    try:
-        return fn(*args)
-    except Exception as e:  # noqa: BLE001
-        return {"__error__": str(e)}
 
 
 def age(path, ms: float) -> None:
@@ -107,14 +98,3 @@ def _safe_read(q: Path) -> str:
         return q.read_bytes().decode("latin1")
     except OSError:
         return "<unreadable>"
-
-
-def diff_cases(module: str, fn: str, py_fn, calls: list[list], env: dict | None = None) -> None:
-    """Differential helper: runs every args list on v9 (`module.fn`, one node process) and on `py_fn`, and asserts the
-    results are equal (a raised error compares as `{"__error__": message}`), naming the first diverging call."""
-    from lib.v9_oracle import v9_many
-
-    expected = v9_many(module, fn, calls, env=env)
-    for args, want in zip(calls, expected):
-        got = py_oracle_err(py_fn, *args)
-        assert got == want, f"{module}.{fn}{tuple(args)!r}: python={got!r} v9={want!r}"

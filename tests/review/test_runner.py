@@ -1,6 +1,5 @@
 """Port of v9 review/runner.spec.ts (40 `test(` calls; the real-`claude` smoke is replaced by a fake-binary one, since no test here may
-spawn a real reviewer). The fake `claude` is a shell wrapper around a Python script written into a temp directory (v9's is a node
-script): it records its argv, cwd, env and stdin, then follows a behavior. Real temp git repos hold the frozen trees; everything is
+spawn a real reviewer). The fake `claude` is a shell wrapper around a Python script written into a temp directory: it records its argv, cwd, env and stdin, then follows a behavior. Real temp git repos hold the frozen trees; everything is
 removed by pytest's tmp_path."""
 import json
 import os

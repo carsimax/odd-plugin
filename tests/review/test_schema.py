@@ -9,7 +9,6 @@ from review.conftest import INTEGRATION_ROOT, MIRROR_ROOT, REPO_ROOT, clone, lis
 
 V2S = INTEGRATION_ROOT / "v2" / "schemas"
 V2F = INTEGRATION_ROOT / "v2" / "fixtures"
-PLUGIN_ROOT = REPO_ROOT / "plugins" / "odd-claude"
 
 
 def _no_refs(_id):
@@ -263,11 +262,5 @@ def test_lens_vector_bad_subject_hash_and_unavailable_without_reason_fail():
     assert validate_file(s, u) == []
 
 
-def test_vendored_fixtures_live_outside_the_plugin_directory_and_never_reach_dist():
-    assert not (PLUGIN_ROOT / "test-fixtures").exists()
+def test_vendored_review_fixtures_live_at_the_repository_root():
     assert (REPO_ROOT / "test-fixtures" / "review" / "SOURCES.md").exists()
-    dist = PLUGIN_ROOT / "dist"
-    assert not (dist / "test-fixtures").exists()
-    if dist.is_dir():
-        leaked = [str(p) for p in dist.rglob("*") if p.is_file() and (p.name.endswith((".fixture.json", ".schema.json")) or p.name == "SOURCES.md")]
-        assert leaked == []

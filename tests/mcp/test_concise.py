@@ -1,8 +1,8 @@
-"""Port of v9 mcp/concise.spec.ts (6 `test(` calls) plus one differential case: review_status `detail` concise|full."""
+"""Port of v9 mcp/concise.spec.ts (6 `test(` calls) and the review_status `detail` concise|full cases."""
 import json
 
 import pytest
-from mcp.conftest import Called, Fx, child_env, choice_args, good, make_server, needs_v9_server, norm, run_raw  # noqa: F401
+from mcp.conftest import Called, Fx, choice_args, good, make_server  # noqa: F401
 from odd_claude.mcp.tools import TOOL_BY_NAME
 
 
@@ -88,18 +88,3 @@ def test_review_status_an_invalid_detail_is_rejected_by_schema_validation_and_no
 def test_the_transition_arguments_note_is_stated_once_on_review_status_only():
     marker = "The `arguments` of a review_status transition"
     assert [t.name for t in TOOL_BY_NAME.values() if marker in t.description] == ["review_status"]
-
-
-@needs_v9_server
-def test_diff_review_status_detail_matches_v9_byte_for_byte(make_fx, tmp_path):
-    """Same repo, same data dir, both servers over stdio: every detail value (valid and invalid) answers the same bytes."""
-    f = make_fx()
-    env = child_env(f.dir, f.data)
-    lines = []
-    for i, detail in enumerate(["concise", "full", None, "verbose", 1]):
-        args = {} if detail is None else {"detail": detail}
-        lines.append(json.dumps({"jsonrpc": "2.0", "id": i + 1, "method": "tools/call", "params": {"name": "review_status", "arguments": args}}))
-    data = ("\n".join(lines) + "\n").encode()
-    v9, py = run_raw("v9", data, env, f.repo), run_raw("py", data, env, f.repo)
-    assert norm(py[0]) == norm(v9[0]) and py[1] == v9[1] == 0
-    assert len(norm(py[0])) == 5

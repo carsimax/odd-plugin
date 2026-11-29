@@ -1,7 +1,7 @@
 """Port of v9 mcp/review-server.spec.ts (35 `test(` calls, the in-process parts) plus Python-specific cases (stdio framing through real pipes,
 a thread-per-call concurrency check). Real temp git repos and data dirs under tmp_path; the reviewer is always the injected fake
 (`review/test_run.fake_runner`), never the real `claude`. The stdio protocol cases that cross the process boundary live in
-contract/review-server.spec.ts (run with ODD_IMPL=py) and in test_tools_list_parity / test_diff_review_server."""
+contract/review-server.spec.ts (run with ODD_IMPL=py)."""
 import io
 import json
 import os
