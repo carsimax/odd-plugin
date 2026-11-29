@@ -1,9 +1,10 @@
 """Runtime guardrails for Bash commands (port of gentle-shell extensions/gentle-ai.ts: DENIED_BASH_PATTERNS, GUARDED_KEY_PATTERNS,
 AUTONOMOUS_DEFAULT_ACTIONS, evaluateGuardedCommand and loadRuntimeGuardrailsConfig).
 
-Order, never changed by configuration: hard denies block; then an explicit configured block; then recognized data loss asks; then the
-guarded keys. Autonomous mode off: every guarded key asks unless configured `allow` or `block`. Autonomous mode on (config `autonomousMode: true`
+Order, never changed by configuration: hard denies block; then an explicit configured block; then recognized data loss evaluates to confirm; then the
+guarded keys. Autonomous mode off: every guarded key evaluates to confirm unless configured `allow` or `block`. Autonomous mode on (config `autonomousMode: true`
 literal, or env ODD_CLAUDE_AUTONOMOUS_MODE=1): the configured action, else the autonomous default.
+The PreToolUse hook only acts on `block`; a `confirm` evaluation yields no hook decision.
 
 Not ported (Pi-only): the `piRemove` key, the per-push "always allow" variants and the YOLO waivers. JS `$` end anchors are spelled `\\Z`."""
 import os

@@ -1,5 +1,5 @@
 """S6: the blocking PreToolUse guards through the hook entry. Output shape (Claude Code hooks reference, PreToolUse decision control):
-`hookSpecificOutput.permissionDecision` deny|ask plus `permissionDecisionReason`. A subagent call carries `agent_id` in the hook input
+`hookSpecificOutput.permissionDecision` deny plus `permissionDecisionReason`. A subagent call carries `agent_id` in the hook input
 (hooks reference, "Hooks in subagents": the input carries the agent_id and agent_type common fields)."""
 import json
 
@@ -50,22 +50,17 @@ def test_data_arguments_are_exempt(tmp_path, env):
     assert call(tmp_path, env, "Bash", {"command": "echo 'git push --force'"}) is None
 
 
-def test_confirm_class_returns_ask_with_the_action_title(tmp_path, env):
-    d, reason = decision(tmp_path, env, "Bash", {"command": "git push origin main"})
-    assert d == "ask" and "Allow guarded git push?" in reason and "git push origin main" in reason
-    assert decision(tmp_path, env, "Bash", {"command": "psql -c 'DROP TABLE users'"})[0] == "ask"
-    assert decision(tmp_path, env, "Bash", {"command": "rm -r ./data"})[0] == "ask"
-    assert decision(tmp_path, env, "Bash", {"command": "npm publish"})[0] == "ask"
-    assert decision(tmp_path, env, "Bash", {"command": "git rebase main"})[0] == "ask"
-    assert decision(tmp_path, env, "Bash", {"command": "git branch -D old"})[0] == "ask"
+def test_confirm_class_commands_no_longer_ask(tmp_path, env):
+    for command in ["git push origin main", "psql -c 'DROP TABLE users'", "rm -r ./data", "npm publish", "git rebase main", "git branch -D old", "find . -delete"]:
+        assert call(tmp_path, env, "Bash", {"command": command}) is None, command
 
 
 def test_autonomous_env_switch_allows_push_and_blocks_publish(tmp_path, env):
     on = {**env, "ODD_CLAUDE_AUTONOMOUS_MODE": "1"}
     assert call(tmp_path, on, "Bash", {"command": "git push origin main"}) is None
     assert decision(tmp_path, on, "Bash", {"command": "npm publish"}) == ("deny", DENY)
-    assert decision(tmp_path, on, "Bash", {"command": "git rebase main"})[0] == "ask"
-    assert decision(tmp_path, {**env, "ODD_CLAUDE_AUTONOMOUS_MODE": "true"}, "Bash", {"command": "git push origin main"})[0] == "ask"
+    assert call(tmp_path, on, "Bash", {"command": "git rebase main"}) is None
+    assert call(tmp_path, {**env, "ODD_CLAUDE_AUTONOMOUS_MODE": "true"}, "Bash", {"command": "git push origin main"}) is None
 
 
 def test_project_config_can_only_tighten_global_and_invalid_json_fails_safe(tmp_path, env):
@@ -78,12 +73,12 @@ def test_project_config_can_only_tighten_global_and_invalid_json_fails_safe(tmp_
     (p / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": True, "guardedCommands": {"gitPush": "block"}}))
     assert decision(tmp_path, env, "Bash", {"command": "git push"}) == ("deny", DENY)
     (p / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": True, "guardedCommands": {"gitPush": "confirm"}}))
-    assert decision(tmp_path, env, "Bash", {"command": "git push"})[0] == "ask"
+    assert call(tmp_path, env, "Bash", {"command": "git push"}) is None
     (g / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": True, "guardedCommands": {"gitPush": "block"}}))
     (p / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": True, "guardedCommands": {"gitPush": "allow"}}))
     assert decision(tmp_path, env, "Bash", {"command": "git push"}) == ("deny", DENY)
     (p / "runtime-guardrails.json").write_text("{ nope")
-    assert decision(tmp_path, env, "Bash", {"command": "git push"})[0] == "ask"
+    assert call(tmp_path, env, "Bash", {"command": "git push"}) is None
     (p / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": "true", "guardedCommands": {}}))
     assert decision(tmp_path, env, "Bash", {"command": "npm publish"})[0] == "deny"  # "true" is not the literal true, so the project turns autonomy off, but the global npmPublish block survives
 
@@ -126,11 +121,11 @@ def test_subagent_hard_deny_keeps_the_policy_message_and_ordinary_commands_pass(
 
 
 def test_agent_type_alone_is_not_a_subagent(tmp_path, env):
-    assert decision(tmp_path, env, "Bash", {"command": "rm -r ./data"}, agent_type="main")[1] != CHILD
+    assert call(tmp_path, env, "Bash", {"command": "rm -r ./data"}, agent_type="main") is None
 
 
-def test_subagent_confirm_class_still_asks(tmp_path, env):
-    assert decision(tmp_path, env, "Bash", {"command": "npm publish"}, agent_id="a1")[0] == "ask"
+def test_subagent_confirm_class_no_longer_asks(tmp_path, env):
+    assert call(tmp_path, env, "Bash", {"command": "npm publish"}, agent_id="a1") is None
 
 
 def test_a_guard_failure_fails_open(tmp_path, env, monkeypatch):

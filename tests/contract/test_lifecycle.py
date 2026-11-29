@@ -279,12 +279,12 @@ def test_coverage_every_tool_and_envelope_family_exercised():
     assert len(REVIEW_TOOL_NAMES) >= 10
 
 
-def test_git_push_asks_with_the_delivery_notice_without_the_allow_config():
-    """without the guardrails config, `git push` asks (S6b) and the unreviewed-candidate notice rides along"""
+def test_git_push_carries_the_delivery_notice_without_asking():
+    """without the guardrails config, `git push` no longer asks and the unreviewed-candidate notice rides along"""
     with scenario(commit_high) as (c, w, fake):
         on(w)
         code, out = gate(w, guarded=True)
         assert code == 0
         o = json.loads(out)["hookSpecificOutput"]
-        assert o["permissionDecision"] == "ask"
+        assert "permissionDecision" not in o
         assert o["additionalContext"] == UNREVIEWED_DELIVERY_NOTICE

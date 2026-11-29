@@ -53,8 +53,8 @@ def test_child_with_agent_id_gets_the_child_message():
 
 
 @pytest.mark.parametrize("extra", [{"agent_type": "odd-worker"}, {"agent_id": ""}])
-def test_without_a_real_agent_id_the_destructive_command_asks(extra):
-    assert guard_decision(bash("rm -r ./data", **extra))["permissionDecision"] == "ask"
+def test_without_a_real_agent_id_the_destructive_command_gets_no_decision(extra):
+    assert guard_decision(bash("rm -r ./data", **extra)) is None
 
 
 def test_child_force_push_gets_the_general_deny_message():

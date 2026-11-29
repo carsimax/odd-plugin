@@ -229,10 +229,9 @@ def test_pre_tool_use_silent_with_rdd_off_with_rdd_on_a_delivery_gets_only_one_a
         assert out["hookSpecificOutput"]["hookEventName"] == "PreToolUse"
         assert isinstance(out["hookSpecificOutput"]["additionalContext"], str)
         assert not re.search(r'permission|"continue"|stopReason|"decision"', stdout, re.I), c
-    # `git push` is a confirm-class command (S6b): the guard asks, and the delivery notice rides along as context.
+    # `git push` is confirm-class but the guard no longer asks; the delivery notice rides along as context.
     code, stdout = pre("git push origin feature")
     out = json.loads(stdout)["hookSpecificOutput"]
-    assert code == 0 and out["permissionDecision"] == "ask" and "unreviewed candidate" in out["additionalContext"]
+    assert code == 0 and "permissionDecision" not in out and "unreviewed candidate" in out["additionalContext"]
     mode("disable")
-    out = json.loads(pre("git push origin feature")[1])["hookSpecificOutput"]
-    assert out["permissionDecision"] == "ask" and "additionalContext" not in out
+    assert pre("git push origin feature") == (0, "")

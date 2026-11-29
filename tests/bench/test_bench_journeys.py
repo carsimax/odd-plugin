@@ -234,11 +234,11 @@ def test_a_hook_that_crashes_or_is_missing_fails_the_journey_it_never_counts_as_
     assert row["status"] == "failed" and "exited with code 3" in row["reason"]
 
 
-def test_the_guard_ask_on_a_push_is_a_separate_mechanism_the_gate_journeys_allow_it_and_an_unconfigured_push_asks_visibly():
+def test_an_unconfigured_push_no_longer_asks_from_the_guard():
     sb = create_sandbox()
     try:
         payload = json.dumps({"hook_event_name": "PreToolUse", "cwd": sb.repo, "session_id": "s", "tool_name": "Bash", "tool_input": {"command": delivery_command("push")}})
         r = subprocess.run([sys.executable, "-m", "odd_claude.cli.main", "hook", "PreToolUse"], input=payload, env=sb.env, cwd=sb.repo, capture_output=True, text=True, check=False)
-        assert json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] == "ask"
+        assert "permissionDecision" not in json.loads(r.stdout or "{}").get("hookSpecificOutput", {})
     finally:
         sb.cleanup()
