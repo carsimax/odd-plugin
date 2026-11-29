@@ -14,7 +14,7 @@ def read(rel: str) -> str:
 
 def test_plan_check_is_gone_from_payload_src_and_tests():
     needle = "plan" + "-check"  # built so this file is not its own hit
-    hits = [str(p.relative_to(ROOT)) for d in ("payload", "src", "tests") for p in (ROOT / d).rglob("*")
+    hits = [str(p.relative_to(ROOT)) for d in ("payload", "src", "tests", "test-fixtures") for p in (ROOT / d).rglob("*")
             if p.is_file() and "__pycache__" not in p.parts and needle in p.read_text(encoding="utf-8", errors="ignore")]
     assert hits == []
     assert not (PAYLOAD / "agents" / ("odd-" + needle + ".md")).exists()
@@ -40,9 +40,8 @@ def test_upstream_sections_exist_and_triggers_follow_upstream_numbering():
     for heading in ("### Mental Model", "### Work Routing Ladder", "### Canonical Lightweight Workflows"):
         assert heading in md, heading
     deleg = read("claude-md/05-delegation.md")
-    assert "Context backstop**: at approximately 150k" not in deleg  # no longer a numbered trigger
-    mapping = re.search(r"^2\. \*\*Evidence budget / Mapping\*\*.*?(?=^3\. )", deleg, re.M | re.S)
-    assert mapping and "150k parent-context" in mapping.group(0)
+    mapping = re.search(r"^2\. \*\*Mapping rule\*\*.*?(?=^3\. )", deleg, re.M | re.S)
+    assert mapping and "150k parent-context backstop" in mapping.group(0)
     assert not re.search(r"^7\. ", deleg, re.M)
 
 
@@ -66,3 +65,15 @@ def test_agent_frontmatter_model_and_effort_follow_the_balanced_profile_renderin
             assert fm["model"] == PRESETS["balanced"][role].model, role
     assert all(PRESETS["balanced"][r].effort in PROFILE_EFFORTS for r in PROFILE_ROLES)
 
+
+
+def test_delegation_trigger_order_follows_upstream():
+    deleg = read("claude-md/05-delegation.md")
+    names = re.findall(r"^\d\. \*\*([^*]+)\*\*", deleg.split("### Delegation Triggers")[1].split("Supporting rules")[0], re.M)
+    up = ["Evidence budget", "Mapping", "Write", "Context", "Per-action", "Verification"]
+    assert [n.split()[0] for n in names[:6]] == [u.split()[0] for u in up]
+
+
+def test_removed_trigger_names_are_not_referenced_in_claude_md_or_rules():
+    md = "\n".join(p.read_text(encoding="utf-8") for d in ("claude-md", "rules") for p in (PAYLOAD / d).glob("*.md"))
+    assert not re.search(r"Writer trigger|Tracking trigger|Ask trigger|Incident trigger|Verification trigger", md)

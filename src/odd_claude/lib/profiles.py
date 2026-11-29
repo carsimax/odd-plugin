@@ -154,10 +154,15 @@ def clear_profile(opts: StateOptions | None = None) -> None:
     write_plugin_state("profiles", {}, opts)
 
 
+def _effort_suffix(r: RoleRoute) -> str:
+    """`/effort` for the context line; haiku never carries an effort (upstream ClaudeEffortsForModel(haiku) = [default]; installer role_effort)."""
+    return f"/{r.effort}" if r.effort and r.model != "haiku" else ""
+
+
 def profile_context_line(opts: StateOptions | None = None) -> str:
     """SessionStart context line (the only routing); always present (balanced by default), agent-file roles only."""
     p = read_profile(opts)
-    entries = ", ".join(f"{role}={p.routing[role].model}{'/' + p.routing[role].effort if p.routing[role].effort else ''}" for role in PROFILE_ROLES if role in p.routing)
+    entries = ", ".join(f"{role}={p.routing[role].model}{_effort_suffix(p.routing[role])}" for role in PROFILE_ROLES if role in p.routing)
     default = " (default)" if p.active == DEFAULT_PROFILE else ""
     return (
         f"Model profile: {p.active}{default}. When you call the Agent tool for one of these odd-claude agents, pass the `model` "

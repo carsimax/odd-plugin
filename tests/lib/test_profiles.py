@@ -227,7 +227,7 @@ def test_a3_preset_list_shows_both_judges():
 
 def test_context_line_emits_effort_per_role_when_the_profile_has_one(opts):
     line = profile_context_line(opts)
-    assert "odd-worker=sonnet/medium" in line and "odd-verify=opus/medium" in line and "odd-explore=haiku/medium" in line
+    assert "odd-worker=sonnet/medium" in line and "odd-verify=opus/medium" in line and "odd-explore=haiku," in line and "haiku/" not in line
     assert "pass the `model` and `effort` parameters" in line
     set_role("odd-worker", "sonnet", None, opts)
     assert re.search(r"odd-worker=sonnet(,|\.)", profile_context_line(opts))

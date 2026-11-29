@@ -121,7 +121,7 @@ def test_install_writes_files_manifest_profile_state_and_a_second_run_is_all_unc
     src, paths = setup(tmp_path)
     sel = build_selection("economy")
     r = run_install(opts(paths, src, sel))
-    assert len(r.written) == 14
+    assert len(r.written) == len(AGENT_FILES) + 3
     assert "model: haiku" in read(os.path.join(paths.claude_dir, "agents/odd-verify.md"))
     m = read_manifest(paths.manifest_path)
     assert m["oddVersion"] == "1.0.0"
@@ -179,7 +179,7 @@ def test_a_foreign_file_at_a_target_path_is_a_conflict_never_overwritten_nor_ado
     r = apply_install_files(paths, plan)
     assert read(os.path.join(paths.claude_dir, "agents/odd-worker.md")) == "someone else's agent\n"
     assert "agents/odd-worker.md" not in read_manifest(paths.manifest_path)["files"]
-    assert len(r.written) == 13
+    assert len(r.written) == len(AGENT_FILES) + 2
     assert len(list_backups(paths)) == 0
 
 
@@ -216,7 +216,7 @@ def test_uninstall_removes_only_hash_matching_files_keeps_modified_data_backups_
     assert next(a for a in plan.actions if a.rel == "agents/odd-worker.md").action == "keep"
     r = run_uninstall(paths, purge=False)
     assert r.kept == ["agents/odd-worker.md"]
-    assert len(r.removed) == 13
+    assert len(r.removed) == len(AGENT_FILES) + 2
     assert read(os.path.join(paths.claude_dir, "agents/odd-worker.md")) == "edited\n"
     assert read(os.path.join(paths.claude_dir, "skills/mine/SKILL.md")) == "user skill\n"
     assert not os.path.exists(os.path.join(paths.claude_dir, "skills/odd-doctor"))
@@ -255,9 +255,9 @@ def test_dry_run_plans_install_and_uninstall_as_serializable_actions_and_writes_
     assert json.loads(json.dumps(plan.actions)) == plan.actions
     assert any(a["area"] == "payload" and a["action"] == "create" for a in plan.actions)
     assert any(a["area"] == "profile" and a["action"] == "create" and "max" in a.get("detail", "") for a in plan.actions)
-    assert len([a for a in plan.actions if a["area"] == "file" and a["action"] == "create"]) == 14
+    assert len([a for a in plan.actions if a["area"] == "file" and a["action"] == "create"]) == len(AGENT_FILES) + 3
     assert any(a["area"] == "manifest" for a in plan.actions)
-    assert "14 create" in summarize_plan(plan)
+    assert f"file: {len(AGENT_FILES) + 3} create" in summarize_plan(plan)
     assert os.listdir(h.home) == [], "nothing written under the home"
     un = uninstall_plan(h.paths, purge=True)
     assert json.loads(json.dumps(un.actions)) == un.actions
@@ -330,3 +330,17 @@ def test_backup_and_restore_keep_file_mode(tmp_path):
     restore_backup(paths, os.path.basename(d))
     assert read(md) == "secret\n"
     assert os.stat(md).st_mode & 0o777 == 0o600
+
+
+def test_a_retired_agent_owned_by_the_manifest_is_removed_on_update(tmp_path):
+    src, paths = setup(tmp_path)
+    retired = "agents/" + "odd-plan" + "-check.md"  # a role dropped from the payload after it was installed
+    put(src, retired, "---\nname: retired\n---\nx\n")
+    stage_payload(src, paths, "1.0.0")
+    run_install(opts(paths, src, default_selection()))
+    assert os.path.exists(os.path.join(paths.claude_dir, retired))
+    os.remove(os.path.join(src, retired))
+    stage_payload(src, paths, "1.1.0")
+    r = run_install(opts(paths, src, default_selection(), "1.1.0"))
+    assert retired in r.removed
+    assert not os.path.exists(os.path.join(paths.claude_dir, retired))

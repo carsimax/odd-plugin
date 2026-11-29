@@ -1,6 +1,6 @@
 # ODD verification: tiers, handoff, setup failures, quota recovery
 
-Bind this to the parent (main-thread) session only. Applies when the Verification trigger fires or a delegated writer returns; not for small work.
+Bind this to the parent (main-thread) session only. Applies when the Verification rule fires or a delegated writer returns; not for small work.
 
 ## Verification rule (normative)
 
