@@ -142,7 +142,7 @@ def test_binding_drift_target_lineage_revision_state_and_subject_are_refused_wit
 def test_consent_envelope_one_command_constant_invocations_derive_from_it():
     assert INVOCATION_PREFIX == "review_answer_consent"
     assert review_command("start") == "review_start"
-    assert re.fullmatch(r"node .*[\\/]dist[\\/]cli[\\/]review-mode\.js disable", off_path_command())
+    assert off_path_command() == "odd-claude review-mode disable"
     assert "<plugin>" not in off_path_command()
     env = encode_consent_envelope({"cwd": "/r", "targetIdentity": sha("b"), "projection": "workspace", "riskLevel": "high", "changedFiles": 1, "changedLines": 2, "riskEvidence": ["e"], "targetArgs": ["--target", "current-changes"]})
     assert env["schema"] == CONSENT_SCHEMA

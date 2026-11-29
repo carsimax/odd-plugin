@@ -65,7 +65,7 @@ def test_mcp_review_answers_initialize_like_the_phase_3_server(tmp_path):
 
 def test_module_entry_points_still_behave_as_before(tmp_path):
     r = py(["--help"], tmp_path, module="odd_claude.cli.coordinator")
-    assert (r.returncode, r.stdout) == (2, "") and r.stderr == "error: usage: unknown argument --help\nusage: coordinator.js [--action on|off|status] [--data-dir <dir>]\n"
+    assert (r.returncode, r.stdout) == (2, "") and r.stderr == "error: usage: unknown argument --help\nusage: odd-claude coordinator [--action on|off|status] [--data-dir <dir>]\n"
     assert py(["--action", "status"], tmp_path, module="odd_claude.cli.coordinator").stdout.startswith("coordinator mode: on (default)")
 
 
@@ -120,10 +120,11 @@ def test_an_installer_usage_error_exits_2_like_python_m_odd_claude_installer(tmp
     assert (a.returncode, a.stdout, a.stderr) == (b.returncode, b.stdout, b.stderr) and a.returncode == 2 and a.stderr.startswith("odd-claude: unknown flag --bogus\n\nUsage: odd-claude")
 
 
-def test_the_usage_and_the_existing_status_command_are_unchanged_by_the_installer_verbs(tmp_path):
-    usage = py([], tmp_path).stdout
-    assert usage == "usage: odd-claude <command> [args...]\ncommands: " + ", ".join(COMMANDS_ORDER) + "\nhook <Event> runs a hook; mcp review serves the review MCP server (stdio).\n"
-    assert not any(verb in usage.split("commands: ")[1].split("\n")[0].split(", ") for verb in INSTALLER_VERBS)
+@pytest.mark.parametrize("flag", [[], ["--help"], ["help"]])
+def test_the_usage_lists_every_command_including_the_installer_verbs(tmp_path, flag):
+    r = py(flag, tmp_path)
+    assert r.returncode == 0 and r.stderr == ""
+    assert r.stdout == "usage: odd-claude <command> [args...]\ncommands: " + ", ".join(COMMANDS_ORDER + INSTALLER_VERBS) + "\nhook <Event> runs a hook; mcp review serves the review MCP server (stdio).\n"
     assert py(["status"], tmp_path).stdout == py([], tmp_path, module="odd_claude.cli.status").stdout
 
 

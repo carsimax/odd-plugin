@@ -17,7 +17,7 @@ Example skeleton:
 
 ```markdown
 # <feature title>
-Objective: ... Branch: `feat/x`. Delivery: `single-pr`. Runner: `npm test`.
+Objective: ... Branch: `feat/x`. Delivery: `single-pr`. Runner: `uv run pytest`.
 
 ## Specs
 - **S1** "<user's exact words>" ...

@@ -10,7 +10,7 @@ from ..lib.js import js_stringify
 from ..lib.state import StateOptions, read_plugin_state
 from ..lib.system import CliResult, env_with_data_dir, flag_value, run_main
 
-USAGE = "usage: coordinator.js [--action on|off|status] [--data-dir <dir>]"
+USAGE = "usage: odd-claude coordinator [--action on|off|status] [--data-dir <dir>]"
 ACTIONS = ["on", "off", "status"]
 NOTE = "It is a prompt rule the orchestrator follows; no hook blocks edits."
 

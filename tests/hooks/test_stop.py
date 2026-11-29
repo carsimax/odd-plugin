@@ -51,17 +51,13 @@ def test_rdd_on_and_a_high_risk_candidate_is_due_one_block_once_per_session_and_
     assert re.search(r"status", reason, re.I)
     assert "review_status" in reason and "review_start" in reason
     assert "--consent=relay" not in reason
-    assert re.search(r"review-mode\.js disable", reason)
+    assert "odd-claude review-mode disable (user-wide)" in reason
     assert "<plugin>" not in reason
-    assert f"node {module_root()}/dist/cli/review-mode.js disable" in reason, "real plugin root from the hook module"
+    assert "node " not in reason and ".js" not in reason
     assert "--scope clone --cwd" in reason
     assert not re.search(r"provisional", reason, re.I)
     for t in re.findall(r"\breview_[a-z_]+\b", reason.replace("mcp__odd-review__", "")):
         assert t in REVIEW_TOOL_NAMES, t
-    named = re.findall(r"dist/cli/([\w-]+\.js)", reason)
-    assert named
-    for n in named:
-        assert os.path.exists(os.path.join(module_root(), "dist", "cli", n)), n
     assert "relay it to the human losslessly and never answer it on the human's behalf" in reason
     assert "standing consent recorded in the feature document `## Log`" in reason
     assert "never runs review start itself" in reason
@@ -173,16 +169,16 @@ def test_the_reminder_names_the_global_mcp_odd_review_review_status_tool_never_t
     assert "this plugin's" not in reason
 
 
-def test_the_reminder_resolves_the_root_without_claude_plugin_root_from_the_module_location(fx):
+def test_the_reminder_names_the_odd_claude_command_without_claude_plugin_root(fx):
     fx.on()
     reason = json.loads(fx.stop("s-mod").stdout)["reason"]
-    assert re.search(r"review-mode\.js disable", reason)
+    assert "odd-claude review-mode disable" in reason
 
 
-def test_the_reminder_names_claude_plugin_root_when_the_hook_environment_sets_it(fx):
+def test_the_reminder_names_the_odd_claude_command_whatever_claude_plugin_root_is(fx):
     fx.on()
     reason = json.loads(fx.stop("s-root", env={"CLAUDE_PLUGIN_ROOT": "/opt/odd root"}).stdout)["reason"]
-    assert "node '/opt/odd root/dist/cli/review-mode.js' disable" in reason
+    assert "odd-claude review-mode disable" in reason and "/opt/odd root" not in reason
     assert "<plugin>" not in reason
 
 

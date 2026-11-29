@@ -454,8 +454,8 @@ def _install_flow(o: InstallFlowOptions, on_step: OnStep | None) -> FullResult:
         # 6. MCP
         try:
             if dry:
-                p = plan_mcp(o.runner, ctx.odd_root, ctx.env)
-                add = [s["name"] for s in p["servers"] if s["action"] == "add"]
+                p = plan_mcp(o.runner, ctx.odd_root, ctx.env, ctx.managed.state_path)
+                add = [s["name"] + (" (rewrite)" if s["action"] == "rewrite" else "") for s in p["servers"] if s["action"] in ("add", "rewrite")]
                 unknown = [s for s in p["servers"] if s["action"] == "unknown"]
                 step("mcp", "warning" if unknown else "ok", f"would register {', '.join(add) or 'nothing'}{'; ' + unknown[0]['detail'] if unknown else ''}")
             else:

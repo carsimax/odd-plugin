@@ -3,7 +3,7 @@
 user-wide switch kept in plugin state; `clone` is an off-only override for one repository under <git-common-dir>/odd-plugin. `status` is
 read-only. Exit codes: 0 ok; 1 the switch could not be written; 2 usage error.
 
-The usage line keeps v9's text (`review-mode.js ...`): it is the contract this CLI answers to."""
+The usage line names `odd-claude review-mode ...` (v9 printed `review-mode.js ...`)."""
 import os
 import sys
 from typing import Mapping
@@ -12,7 +12,7 @@ from ..lib.js import js_stringify
 from ..lib.system import CliResult, env_with_data_dir, run_main
 from ..review.mode import MODE_SCHEMA, ModeOptions, ReviewModeError, read_review_mode, set_review_mode
 
-USAGE = "usage: review-mode.js <enable|disable|status> [--scope global|clone] [--cwd <repo>] [--data-dir <dir>] [--json]"
+USAGE = "usage: odd-claude review-mode <enable|disable|status> [--scope global|clone] [--cwd <repo>] [--data-dir <dir>] [--json]"
 VERBS = ("enable", "disable", "status")
 
 
@@ -28,7 +28,7 @@ def _render(s: dict, note: bool) -> str:
         *[f"  problem:     {p}" for p in s["problems"]],
     ]
     if note:
-        lines.append("  note:        a clone-local override can only disable, so this cleared the clone's off opinion and the global switch still decides; run `review-mode.js enable` (global scope) to turn it on")
+        lines.append("  note:        a clone-local override can only disable, so this cleared the clone's off opinion and the global switch still decides; run `odd-claude review-mode enable` (global scope) to turn it on")
     return "\n".join(lines)
 
 

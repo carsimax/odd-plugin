@@ -53,7 +53,7 @@ def test_help_prints_usage_with_every_flag_and_exits_0(h):
     assert all(f"--{f.name}" in h.text() for f in FLAG_SPECS) and h.err == []
 
 
-def test_the_internal_reapply_command_re_applies_prints_one_json_document_with_json_and_stays_out_of_help(h):
+def test_the_internal_reapply_command_re_applies_prints_one_json_document_with_json_and_is_listed_in_help(h):
     installed(h)
     assert h.run("reapply") == 0
     assert [line.split(" ")[0] for line in h.text().strip().split("\n")] == ["[ok]", "[ok]", "[ok]"]
@@ -63,7 +63,7 @@ def test_the_internal_reapply_command_re_applies_prints_one_json_document_with_j
     assert doc["command"] == "reapply" and [s["id"] for s in doc["steps"]] == ["hooks", "mcp", "extras"]
     h.clear()
     h.run("--help")
-    assert "reapply" not in h.text()
+    assert "\n  reapply " in h.text()
 
 
 @pytest.mark.parametrize("extra", [[], ["--dry-run"]], ids=["real", "dry run"])

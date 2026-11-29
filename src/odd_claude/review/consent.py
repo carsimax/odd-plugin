@@ -50,7 +50,7 @@ def plugin_root_dir(env: Mapping[str, str | None] | None = None) -> str:
 
 def off_path_command(env: Mapping[str, str | None] | None = None) -> str:
     """The real off switch (user-wide)."""
-    return f"node {shell_quote(js_join(plugin_root_dir(env), 'dist', 'cli', 'review-mode.js'))} disable"
+    return "odd-claude review-mode disable"
 
 
 _SAFE_RE = re.compile(r"[A-Za-z0-9_@%+=:,./-]+", re.ASCII)

@@ -9,7 +9,7 @@ from ..lib.js import js_stringify
 from ..lib.state import StateOptions
 from ..lib.system import CliResult, env_with_data_dir, flag_value, run_main
 
-USAGE = "usage: background-subagents.js [--action enable|disable|status] [--data-dir <dir>]"
+USAGE = "usage: odd-claude background-subagents [--action enable|disable|status] [--data-dir <dir>]"
 ACTIONS = ["enable", "disable", "status"]
 
 

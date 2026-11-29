@@ -12,7 +12,7 @@ ROADMAP_PHASE = "v5.3: harness research, done-when lint and verifier calibration
 class StatusDeps:
     plugin_version: str
     env: Mapping[str, str | None] = field(default_factory=dict)
-    #: Hook events registered in the config dir settings.json (commands running dist/hooks/run.js).
+    #: Hook events registered in the config dir settings.json (v9 `dist/hooks/run.js` or v10 `-m odd_claude.hooks.run` commands).
     hooks: Callable[[], list[str]] = list
     #: Explicit session id (CLI flag); wins over the environment.
     session_id: str | None = None

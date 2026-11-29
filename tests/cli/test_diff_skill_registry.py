@@ -3,6 +3,7 @@ import subprocess
 
 import pytest
 
+from lib.conftest import norm_prog
 from cli.clikit import base_env, needs_v9_cli, run_py, run_v9
 
 pytestmark = needs_v9_cli
@@ -24,7 +25,7 @@ def both(base, argv, setup=None):
         env = {**base_env(base / name), "CLAUDE_CONFIG_DIR": str(base / name / "cfg"), "ODD_CLAUDE_DATA": str(base / name / "data")}
         r = run(cmd, [a.replace("<P>", str(p)) for a in argv], env, cwd=p)
         reg = p / ".atl" / "skill-registry.md"
-        norm = lambda t: t.replace(str(p), "<P>")  # noqa: E731
+        norm = lambda t: norm_prog(t.replace(str(p), "<P>"))  # noqa: E731
         res.append((r.returncode, norm(r.stdout), norm(r.stderr), norm(reg.read_text()) if reg.is_file() else None))
     assert res[0] == res[1]
     return res[0]

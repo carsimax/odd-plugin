@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 from mcp.conftest import (
-    PLUGIN_ROOT,
     Called,
     binding_values,
     choice_args,
@@ -603,12 +602,8 @@ def test_without_a_pending_correction_a_direct_start_is_unaffected_by_the_guard(
 # ---- every invocation string names something that exists ----
 
 
-def test_every_invocation_the_plugin_hands_out_names_a_registered_tool_or_an_existing_dist_cli_file(make_fx):
+def test_every_invocation_the_plugin_hands_out_names_a_registered_tool_or_the_odd_claude_command(make_fx):
     tools = {t.name for t in TOOLS}
-
-    def cli_exists(text):
-        for n in re.findall(r"dist[\\/]cli[\\/]([\w-]+\.js)", text):
-            assert (PLUGIN_ROOT / "dist" / "cli" / n).exists(), f"dist/cli/{n} exists"
 
     f = make_fx()
     call = make_server(f, "medium")
@@ -619,9 +614,8 @@ def test_every_invocation_the_plugin_hands_out_names_a_registered_tool_or_an_exi
         props = list(next(t for t in TOOLS if t.name == tool).input_schema.get("properties", {}))
         for flag in re.finditer(r" --([a-z-]+)", c["invocation"]):
             assert flag.group(1).replace("-", "_") in props, f"{tool} accepts --{flag.group(1)}"
-    assert env["off_path"]["command"].startswith("node ")
-    cli_exists(env["off_path"]["command"])
-    cli_exists(env["off_path"]["note"])
+    assert env["off_path"]["command"] == "odd-claude review-mode disable"
+    assert env["off_path"]["command"] in env["off_path"]["note"]
     assert "<plugin>" not in json.dumps(env)
     # the commands of every status transition
     g = make_fx()

@@ -2,6 +2,15 @@
 
 A global Claude Code harness (installed with a TUI, no longer a plugin) that ports the ODD harness of gentle-shell (MIT) <!-- odd-check: allow --> to Claude Code. **v2.0** adds native receipt-driven review (RDD) on top of **v1.0** (the parity release): the ODD persona, orchestrator rules, agents, skills, native integrations, advisory review and lifecycle hooks. Apart from the RDD Stop settle reminder, which can block only when you turn RDD on (it is off by default), the plugin ships **no deny/ask/block hook and no `permissions.deny` by default** (user decision, v0.5, amended for v2): its hooks only add context. Coordinator mode and the admission rules are prompt text, not enforcement; otherwise the only enforcement is Claude Code's native permission system (see [Permission modes](#permission-modes)). The plugin collects no data and sends nothing anywhere.
 
+## What's new in 10.0.0
+
+Breaking for the installer, not for your data:
+
+- odd-claude is now a Python implementation (uv, Python >= 3.14); the install needs no Node. The Textual TUI replaces the Node one.
+- On-disk formats are the same as v9: `~/.claude` files, the manifest, settings state, backups and the data dir are read as before.
+- Install layout: each version lives in `~/.odd-claude/versions/<v>/` with its own uv venv, `current` points at it. `scripts/install-v10.sh` also writes the launcher `~/.local/bin/odd-claude`; an install from a checkout (`uv run odd-claude install --source .`) does not. Install with `scripts/install-v10.sh`.
+- Rolling back to v9 is supported (`odd-claude rollback`, or reinstall v9 with `scripts/install.sh`).
+
 ## What's new in 9.2.0
 
 Not breaking:
@@ -247,11 +256,11 @@ Upgrade notes:
 
 ## Receipt-driven review (RDD)
 
-RDD asks a high-risk change to earn a review receipt before it is delivered. It is a native TypeScript engine (state machine, authority store, isolated reviewers, MCP tools, Stop reminder and delivery notice), written for odd-claude from the behaviour of the upstream engine. **It is off by default.** With it off, nothing in this section can block anything, and the review tools still work if you call them.
+RDD asks a high-risk change to earn a review receipt before it is delivered. It is a native engine (state machine, authority store, isolated reviewers, MCP tools, Stop reminder and delivery notice), written for this harness from the behaviour of the upstream engine. **It is off by default.** With it off, nothing in this section can block anything, and the review tools still work if you call them.
 
 ### Quick path
 
-1. Turn it on: `node dist/cli/review-mode.js enable` (see [Switch](#switch)).
+1. Turn it on: `odd-claude review-mode enable` (see [Switch](#switch)).
 2. Work as usual. When you stop with an unreviewed high-risk candidate, the `Stop` hook blocks once with a reminder to review it.
 3. Review through the MCP tools: `review_status`, then the `review_start` it offers. Medium and high risk **relay a consent question to you**; nothing starts until you answer.
 4. `git push` and `gh pr create|merge` always run. While the candidate is unreviewed, the delivery hook shows one notice; after the review is approved and acknowledged (or declined) it shows nothing.
@@ -259,9 +268,9 @@ RDD asks a high-risk change to earn a review receipt before it is delivered. It 
 ### Switch
 
 ```sh
-node dist/cli/review-mode.js status [--cwd <repo>]                        # read-only
-node dist/cli/review-mode.js enable|disable                               # user-wide (plugin state, review-mode.json)
-node dist/cli/review-mode.js enable|disable --scope clone --cwd <repo>    # <git-common-dir>/odd-plugin/review-mode.json
+odd-claude review-mode status [--cwd <repo>]                        # read-only
+odd-claude review-mode enable|disable                               # user-wide (plugin state, review-mode.json)
+odd-claude review-mode enable|disable --scope clone --cwd <repo>    # <git-common-dir>/odd-plugin/review-mode.json
 ```
 
 | Rule | Behaviour |
@@ -286,11 +295,11 @@ The only block the plugin can emit is the Stop settle reminder (user decision S3
 
 **Which commands get the notice.** A word match on the command text, as upstream does: `git ... push` and `gh ... pr create|merge`. It only decides whether to read the review status once, so a spurious match costs at most one harmless notice, and a miss (an alias, a script, `$(echo git) push`) shows nothing. It never decides whether the command runs.
 
-**Read-only.** Neither hook starts a review, answers consent or writes authority. The Stop reason routes you to the review tools and names the real off switch (`review-mode.js disable`).
+**Read-only.** Neither hook starts a review, answers consent or writes authority. The Stop reason routes you to the review tools and names the real off switch (`odd-claude review-mode disable`).
 
 ### Review MCP tools
 
-A stdio server, `dist/mcp/review-server.js`, registered by the installer as the user-scope MCP server `odd-review`. It has no dependencies, speaks the minimal MCP stdio protocol (`initialize`, `tools/list`, `tools/call`, `ping`, cancellation) and writes only protocol messages to stdout. Claude Code lists the tools as `mcp__odd-review__<name>`. The names are bare (`review_*`) because the plugin guard forbids an `odd`-prefixed review tool name in shipped files.
+A stdio server, started with `odd-claude mcp review` (the installer registers `<root>/venv/bin/python -m odd_claude.mcp.review_server`), registered by the installer as the user-scope MCP server `odd-review`. It has no dependencies, speaks the minimal MCP stdio protocol (`initialize`, `tools/list`, `tools/call`, `ping`, cancellation) and writes only protocol messages to stdout. Claude Code lists the tools as `mcp__odd-review__<name>`. The names are bare (`review_*`) because the plugin guard forbids an `odd`-prefixed review tool name in shipped files.
 
 | Tool | What it does |
 |---|---|
@@ -315,7 +324,7 @@ Conventions:
 
 ### Where state lives
 
-`<git-common-dir>/odd-plugin/review-transactions/v2/<lineage>/…`, plus `odd-plugin/` lock files, declines (`odd-plugin/declines/`) and the clone override. It never reads or writes the upstream engine's authority or any other tool's tree. Writes are atomic with a revision check; the store lock is a directory with an owner token and a bounded wait (Node has no `flock`). Hashes use the domain `odd-claude.<domain>/v<N>` over one canonical JSON.
+`<git-common-dir>/odd-plugin/review-transactions/v2/<lineage>/…`, plus `odd-plugin/` lock files, declines (`odd-plugin/declines/`) and the clone override. It never reads or writes the upstream engine's authority or any other tool's tree. Writes are atomic with a revision check; the store lock is a directory with an owner token and a bounded wait (no `flock` is used). Hashes use the domain `odd-claude.<domain>/v<N>` over one canonical JSON.
 
 ### Reviewer isolation
 
@@ -325,7 +334,7 @@ Reviewers run as isolated `claude -p` children: `--print --output-format text --
 
 - **Lexical notice.** The delivery notice reads the command text. Known misses: a delivery through a shell alias or a script, `$(echo git) push`, here-strings, and `gh api`; they show no notice and nothing else changes, because the notice never blocks.
 - **Accepted advisories.** An untracked `.git` file that redirects the repository can only be created by someone who can already write the clone's own override, so it is not defended against.
-- **Locks.** Takeover of a dead lock needs proof of death: the owner must be local and its pid dead. The owner records `host`, a stable random `machine` id (persisted at `${XDG_STATE_HOME:-~/.local/state}/odd-plugin/machine-id`) and a `boot` identity (Linux: boot_id plus pid namespace; macOS: `kern.bootsessionuuid`). It is local by id only when machine id AND boot identity exist on both sides and are equal, so a changed hostname (macOS network changes) no longer blocks it and a container or another host sharing the state directory never counts as local. In every other case (older record, missing id or boot, different ids) the hostname is compared as before, and a changed hostname there is never taken over (fail closed: remove `LOCK` by hand after checking the owner). Two machines with the same hostname sharing a store over a network filesystem remain a limit of the hostname rule. Likewise, a container that mounts the state directory AND has the same hostname as the host falls under the hostname rule (it is treated as local), as two NFS machines sharing a hostname do. A pid reused by another live process is never taken over. A complete claim-exclusivity guarantee needs a no-replace rename (`RENAME_EXCL`/`RENAME_NOREPLACE`), which Node does not expose; the claim protocol narrows the window but cannot close it. Dead `LOCK` directories are reclaimed on the next mutation, not by a read.
+- **Locks.** Takeover of a dead lock needs proof of death: the owner must be local and its pid dead. The owner records `host`, a stable random `machine` id (persisted at `${XDG_STATE_HOME:-~/.local/state}/odd-plugin/machine-id`) and a `boot` identity (Linux: boot_id plus pid namespace; macOS: `kern.bootsessionuuid`). It is local by id only when machine id AND boot identity exist on both sides and are equal, so a changed hostname (macOS network changes) no longer blocks it and a container or another host sharing the state directory never counts as local. In every other case (older record, missing id or boot, different ids) the hostname is compared as before, and a changed hostname there is never taken over (fail closed: remove `LOCK` by hand after checking the owner). Two machines with the same hostname sharing a store over a network filesystem remain a limit of the hostname rule. Likewise, a container that mounts the state directory AND has the same hostname as the host falls under the hostname rule (it is treated as local), as two NFS machines sharing a hostname do. A pid reused by another live process is never taken over. A complete claim-exclusivity guarantee needs a no-replace rename (`RENAME_EXCL`/`RENAME_NOREPLACE`), which the standard library does not expose; the claim protocol narrows the window but cannot close it. Dead `LOCK` directories are reclaimed on the next mutation, not by a read.
 - **Abandoned lineage directory.** A crash in the middle of START can leave an empty lineage directory (or one holding only an `.atomic-*` temp). It is inert (never read as state, reported by `review_inspect` as unreadable, a restart opens a new lineage). The next START sweeps, under the store lock, at most 16 per call of those older than one hour, examining at most 512 old lineage directories per call (a directory that holds a `review-state.json` is live and skipped without using that budget, so live lineages no longer count against that cap; abandoned directories past the first 10000 lineage entries, or behind 512 or more old non-removable directories, are not reached); it never removes a directory with a state, a receipt, a `LOCK` or any other file, never follows a symlink, and read-only tools never sweep.
 - **Deferred.** Recover, reclaim, quarantine and legacy maintenance are not part of v2 (see the [roadmap](../../docs/roadmap.md)).
 
@@ -420,7 +429,7 @@ Claude Code removes `AskUserQuestion` from every subagent (verified on 2.1.327).
 
 | Need | For |
 |---|---|
-| Node >= 22 | the installer and the hooks |
+| `uv` and Python >= 3.14 (`requires-python` in `pyproject.toml`; uv picks the interpreter) | the installer, the hooks and the review MCP server (no Node) |
 | `gh`, authenticated (`gh auth login`) | downloading releases of the private repository `carsimax/odd-plugin` |
 | `jq` | the status line |
 | git | the harness (`/odd-doctor` checks it) |
@@ -431,29 +440,27 @@ Claude Code removes `AskUserQuestion` from every subagent (verified on 2.1.327).
 
 ## Install
 
-One line (needs `gh`):
+One line (needs `uv` and `gh`; v9 keeps `scripts/install.sh`):
 
 ```
-gh api repos/carsimax/odd-plugin/contents/scripts/install.sh -H "Accept: application/vnd.github.raw" | sh
+gh api repos/carsimax/odd-plugin/contents/scripts/install-v10.sh -H "Accept: application/vnd.github.raw" | sh
 ```
 
-Pin a release with `| sh -s -- --version <v>`.
+Pin a release with `| sh -s -- --version <v>`; `--repo <owner/name>` and `--no-run` (install only, skip `odd-claude install --yes`) are also accepted, and arguments after `--` go to `odd-claude` instead of `install --yes`. The script downloads the wheel and payload, verifies their checksums, builds a uv venv under `~/.odd-claude/versions/<v>/` and writes the launcher `~/.local/bin/odd-claude`.
 
 From a checkout:
 
 ```
-npm --prefix plugins/odd-claude/tui ci && npm --prefix plugins/odd-claude/tui run bundle && node plugins/odd-claude/tui/dist/odd-claude.mjs install --source plugins/odd-claude
+uv sync && uv run odd-claude install --source .
 ```
 
 Afterwards (details in [Installer](#installer)):
 
 | Goal | Command |
 |---|---|
-| Update | `odd-claude.mjs update` |
-| Roll back | `odd-claude.mjs rollback [--to <version>]` |
-| Uninstall | `odd-claude.mjs uninstall [--purge]` |
-
-`odd-claude.mjs` is the bundled TUI the installer downloads; run it with `node` (a local checkout builds it at `plugins/odd-claude/tui/dist/odd-claude.mjs`).
+| Update | `odd-claude update` |
+| Roll back | `odd-claude rollback [--to <version>]` |
+| Uninstall | `odd-claude uninstall [--purge]` |
 
 ### Migrating from the plugin
 
@@ -470,16 +477,17 @@ State lives in `~/.odd-claude/data` (override with `ODD_CLAUDE_HOME`). `CLAUDE_P
 
 ## Installer
 
-odd-claude installs globally (no plugin) with one file, `odd-claude.mjs`, that needs only Node >= 22. Run it with no arguments in a terminal for the interactive installer, or with a subcommand for scripts:
+The installer works globally (no plugin). Run `odd-claude` with no arguments in a terminal for the interactive installer, or with a subcommand for scripts:
 
 ```
-node odd-claude.mjs                      # TUI: Welcome > Detection > Profile > Models > Extras > Dependencies > Review > Installing > Complete
-node odd-claude.mjs install --source plugins/odd-claude --dry-run --json
-node odd-claude.mjs install --yes --profile economy --model worker=opus
-node odd-claude.mjs update | rollback [--to <version>] | models --profile max | backups [--restore <id>] | status | uninstall [--purge]
+odd-claude                      # TUI: Welcome > Detection > Profile > Models > Extras > Dependencies > Review > Installing > Complete
+odd-claude install --source . --dry-run
+odd-claude install --yes --profile economy --model worker=opus
+odd-claude update | rollback [--to <version>] | models --profile max | backups [--restore <id>] | status | uninstall [--purge]
+odd-claude reapply
 ```
 
-The TUI keys are: up/down to move, enter to continue, esc to go back, space to toggle, left/right to change a model, `q` to quit. Without a terminal and without a subcommand it prints the usage and exits 2; a failed step exits 1.
+The TUI keys are: up/down to move, enter to continue, esc to go back, space to toggle, left/right to change a model, `q` to quit. Without a terminal and without a subcommand it prints the usage and exits 0; a failed step exits 1.
 
 ### Subcommands
 
@@ -491,7 +499,8 @@ The TUI keys are: up/down to move, enter to continue, esc to go back, space to t
 | `rollback` | points `current` back at the previous (or `--to`) installed version |
 | `models` | applies `--profile` / `--model` to the installed version |
 | `backups` | lists the backups, or restores one with `--restore <id>` |
-| `status` | node, `claude`, `gh`, Engram and codegraph, installed version, plugin install |
+| `reapply` | re-applies hooks, MCP servers and extras from the installed version and the saved options |
+| `status` | `claude`, `gh`, Engram and codegraph, installed version, plugin install |
 
 ### Flags
 
@@ -499,7 +508,7 @@ Every TUI choice has a flag. `odd-claude --help` is the reference.
 
 | Flag | Meaning |
 |---|---|
-| `--source <dir>` | install from a local checkout instead of the latest release |
+| `--source <dir>` | install from a local checkout (the repository root with `pyproject.toml`) instead of the latest release |
 | `--profile balanced\|economy\|max\|custom` | model preset; `balanced` (the previous models) is the default on a fresh install, and a reinstall keeps the stored selection |
 | `--model <role>=<model>` | per-agent override, repeatable, e.g. `--model worker=opus --model explore=haiku`; models are `haiku`, `sonnet`, `opus`; an override turns the preset into `custom` |
 | `--dry-run` | plan only: nothing is written and nothing external is changed |
@@ -517,13 +526,12 @@ Every TUI choice has a flag. `odd-claude --help` is the reference.
 
 ```
 ~/.odd-claude/
-  versions/<x.y.z>/     the release payload (dist, agents, skills, output-styles, statusline, ...)
+  versions/<x.y.z>/     the release payload (agents, skills, output-styles, statusline, ...), its uv `venv/` and `VERSION`
   current -> versions/x.y.z
   data/                 state that used to live in CLAUDE_PLUGIN_DATA (profiles.json, delegation, ...)
   manifest.json         every file installed into ~/.claude with its sha256
   settings-state.json   values replaced in settings.json, MCP servers added, update-check cache, chosen extras
   backups/<timestamp>/  copy of each ~/.claude file before it changed (and settings.json backups)
-  bin/odd-claude.mjs    the installer bundle of the installed release
 ~/.claude/
   skills/, agents/, output-styles/odd.md    copied, with absolute paths resolved
   CLAUDE.md             + 9 managed marker blocks (<= 80,000 B); your own text outside them is never touched
@@ -540,7 +548,7 @@ Every TUI choice has a flag. `odd-claude --help` is the reference.
 - `CLAUDE.md`: only blocks whose markers and hash still match are removed; an edited block is reported and kept, text outside the markers is never touched, and the file is deleted only when it ends up empty. Rules files follow the file rule above.
 - Only our hook entries are removed; other hooks keep their place and order.
 - `outputStyle`, `statusLine`, the three claude.ai keys and the `enabledPlugins` entries return to their previous values (absent keys are removed again); a value you changed after the install is kept.
-- Only the MCP servers odd-claude added are removed; servers that already existed are never touched.
+- Only the MCP servers the installer added are removed; servers that already existed are never touched.
 - Engram and codegraph are never uninstalled. `--purge` additionally deletes `data/` and `backups/`; without it they stay.
 
 ## Cross-session messaging (native)
@@ -568,9 +576,9 @@ From 8.x the migration needs `odd-claude update` twice (the 8.x installer that r
 
 ## Commands
 
-- `/odd-doctor` (and `/odd-status`) compute their report through skill dynamic context (`!` command), so the output is already in the prompt; `/odd-doctor`: checks node, git, engram, codegraph, plugin version and data dir; lists what is missing.
+- `/odd-doctor` (and `/odd-status`) compute their report through skill dynamic context (`!` command), so the output is already in the prompt; `/odd-doctor`: checks git, engram, codegraph, plugin version and data dir; lists what is missing.
 - `/odd-stats`: local stats for the current session: turns, tokens in/out/cache and per-model split (from the transcript tail, at most the last 8 MiB, garbage lines skipped), subagent count and finished time (from the R09 state) and the exploration counters. The transcript path (`transcript_path` of the hook input) is saved in session state at `SessionStart`/`UserPromptSubmit`; the skill only passes `${CLAUDE_SESSION_ID}`. No cost lookup, no quota endpoint, no network, nothing leaves the machine.
-- `/odd-profiles [list|show|use <balanced|economy|max>|set <role> <model> [effort]|clear]` (R39/R40): a model profile maps each odd-claude agent (`odd-explore`, `odd-verify`, `odd-plan-check`, `odd-worker`, `odd-jd-*`, `odd-review-*`) plus the RDD native roles `review-refuter` and `review-validator` to `{model, effort}` in plugin state (`profiles.json`). The agent files in the plugin cache are never rewritten, but the installer (`node odd-claude.mjs`, see [Installer](#installer)) writes the selected `model:` and, for non-haiku roles, the profile `effort:` into the installed agent copies in the Claude config dir (`~/.claude`, or `$CLAUDE_CONFIG_DIR` when set). **`balanced` is the default profile**: it applies whenever no profile was chosen (no state, unreadable or unknown state), `clear` returns to it, and an explicitly chosen `economy`, `max` or `custom` still wins. `balanced` (all effort `medium`): `odd-explore` haiku; `odd-worker` sonnet; `odd-verify` opus; `odd-plan-check` sonnet; `odd-jd-fix` sonnet; `odd-jd-judge-a` opus; `odd-jd-judge-b` sonnet; `odd-review-readability`/`reliability`/`resilience` sonnet; `odd-review-risk` opus; `review-refuter` opus; `review-validator` opus. `odd-explore` is `haiku` in every preset (balanced and max medium effort, economy low); a `set odd-explore <model>` override is still possible. Explorers are cheap, so whenever exploration is warranted the orchestrator launches several `odd-explore` agents in parallel in one message, each on a distinct front (subsystem, layer, or question: callers, implementation, tests, docs/history), each returning a handoff of at most ~2k tokens with `path:line` evidence that the parent merges (one explorer only for a single narrow front). `economy` and `max` give `review-refuter`/`review-validator` the same model as their judges (sonnet/medium and opus/xhigh). Arguments are validated against whitelists (models `haiku`/`sonnet`/`opus`, efforts `low`..`max`). Routing: the session context lists the active profile so the orchestrator passes `model` in the `Agent` tool call (applies from the next session start or `/clear`). The installed agent frontmatter carries the model and effort (haiku never carries an effort); a per-spawn `model` or `effort` from the parent still overrides them.
+- `/odd-profiles [list|show|use <balanced|economy|max>|set <role> <model> [effort]|clear]` (R39/R40): a model profile maps each harness agent (`odd-explore`, `odd-verify`, `odd-plan-check`, `odd-worker`, `odd-jd-*`, `odd-review-*`) plus the RDD native roles `review-refuter` and `review-validator` to `{model, effort}` in plugin state (`profiles.json`). The agent files in the plugin cache are never rewritten, but the installer (`odd-claude`, see [Installer](#installer)) writes the selected `model:` and, for non-haiku roles, the profile `effort:` into the installed agent copies in the Claude config dir (`~/.claude`, or `$CLAUDE_CONFIG_DIR` when set). **`balanced` is the default profile**: it applies whenever no profile was chosen (no state, unreadable or unknown state), `clear` returns to it, and an explicitly chosen `economy`, `max` or `custom` still wins. `balanced` (all effort `medium`): `odd-explore` haiku; `odd-worker` sonnet; `odd-verify` opus; `odd-plan-check` sonnet; `odd-jd-fix` sonnet; `odd-jd-judge-a` opus; `odd-jd-judge-b` sonnet; `odd-review-readability`/`reliability`/`resilience` sonnet; `odd-review-risk` opus; `review-refuter` opus; `review-validator` opus. `odd-explore` is `haiku` in every preset (balanced and max medium effort, economy low); a `set odd-explore <model>` override is still possible. Explorers are cheap, so whenever exploration is warranted the orchestrator launches several `odd-explore` agents in parallel in one message, each on a distinct front (subsystem, layer, or question: callers, implementation, tests, docs/history), each returning a handoff of at most ~2k tokens with `path:line` evidence that the parent merges (one explorer only for a single narrow front). `economy` and `max` give `review-refuter`/`review-validator` the same model as their judges (sonnet/medium and opus/xhigh). Arguments are validated against whitelists (models `haiku`/`sonnet`/`opus`, efforts `low`..`max`). Routing: the session context lists the active profile so the orchestrator passes `model` in the `Agent` tool call (applies from the next session start or `/clear`). The installed agent frontmatter carries the model and effort (haiku never carries an effort); a per-spawn `model` or `effort` from the parent still overrides them.
 - `/odd-status`: shows the current session state, registered hooks and the roadmap position.
 - `/odd-coordinator [on|off|status]`: shows or switches coordinator mode (see above).
 - `/odd-setup [default|acceptEdits|auto|plan|bypassPermissions|deny-profile install|deny-profile remove|restore [backup]]`: opt-in writer for `permissions.defaultMode` in `~/.claude/settings.json`, and for the optional deny profile (below). Always a diff, explicit confirmation, a 0600 backup, an atomic write and `restore`.
@@ -582,7 +590,7 @@ From 8.x the migration needs `odd-claude update` twice (the 8.x installer that r
 
 ### Permission modes
 
-odd-claude has no permission system of its own: the upstream modes map onto Claude Code's native `permissions.defaultMode`, which `/odd-setup` writes after a diff and a confirmation.
+The harness has no permission system of its own: the upstream modes map onto Claude Code's native `permissions.defaultMode`, which `/odd-setup` writes after a diff and a confirmation.
 
 | Upstream mode | Native `defaultMode` | Notes |
 |---|---|---|
@@ -593,7 +601,7 @@ odd-claude has no permission system of its own: the upstream modes map onto Clau
 
 `plan` (read-only planning) has no upstream counterpart and stays available.
 
-**Risk of `bypassPermissions`:** it removes every permission prompt, including for destructive shell commands and sensitive files, and odd-claude adds no deny hook to catch them (by decision: the user wants that block permissive). Hooks do stay active in this mode (observed in the Q3 spike on Claude Code 2.1.326: a `PreToolUse` hook fired under `--permission-mode bypassPermissions`; see `docs/research/open-questions.md`), but the only hook that can deny is the RDD delivery gate (off by default, and only for `git push` / `gh pr`), so that gives no protection against destructive commands. The setup dry run prints this warning with the diff. Use it only in a sandbox or disposable checkout; `/odd-setup restore` undoes it.
+**Risk of `bypassPermissions`:** it removes every permission prompt, including for destructive shell commands and sensitive files, and the harness adds no deny hook to catch them (by decision: the user wants that block permissive). Hooks do stay active in this mode (observed in the Q3 spike on Claude Code 2.1.326: a `PreToolUse` hook fired under `--permission-mode bypassPermissions`; see `docs/research/open-questions.md`), but the only hook that can deny is the RDD delivery gate (off by default, and only for `git push` / `gh pr`), so that gives no protection against destructive commands. The setup dry run prints this warning with the diff. Use it only in a sandbox or disposable checkout; `/odd-setup restore` undoes it.
 
 ### Setup limitations
 
@@ -607,41 +615,25 @@ State lives under `~/.odd-claude/data` (`ODD_CLAUDE_HOME` moves it; the legacy `
 
 ## Development
 
-From `plugins/odd-claude`:
+From the repository root:
 
 ```
-npm install
-npm run build   # tsc -> dist/
-npm test        # build + node:test suite
-npm run check   # naming / data-collection guard
+uv sync
+uv run pytest        # the Python suite: unit, conformance, installer and release tests
 ```
 
-`dist/` is committed so the plugin runs without a local `tsc`: **rebuild it (`npm run build`) and commit it with every source change.**
-
-`npm test` is the main node:test suite. The installer end to end (install, then uninstall restoring `settings.json` exactly) runs with `npm run test:e2e` at the repo root after `npm --prefix plugins/odd-claude/tui run bundle`; it needs `jq` and the `claude` CLI.
+The legacy TypeScript suites under `plugins/odd-claude` (unit and contract) are kept until Phase 8.5 of `docs/roadmap-v10-python.md`; the contract suite also runs against the Python implementation with `ODD_IMPL=py`.
 
 ### Releasing (manual)
 
-There is no CI: releases are cut by hand. Run the local checks first (each line says where it runs):
+There is no CI: releases are cut by hand. Run `uv run pytest` first, then, in order:
 
-```
-(plugins/odd-claude)  npm test                 # build + node:test suite
-(plugins/odd-claude)  npm run check            # naming / data-collection guard
-(repo root)           npm run test:bench       # bench unit tests
-(plugins/odd-claude)  npm --prefix tui test    # TUI tests
-(repo root)           sh scripts/tests/installer-e2e.sh   # installer e2e (npm run test:e2e; needs jq and the claude CLI)
-```
-
-Then, in order:
-
-1. Bump the version: `node scripts/bump-version.mjs <v>` (in `plugins/odd-claude`). It updates `package.json` (and `plugin.json` / the root `marketplace.json` when they exist) but not `package-lock.json`: edit its two root `version` fields by hand.
-2. Build (in `plugins/odd-claude`) and confirm the tracked `dist/` has no diff.
-3. Bundle the TUI: `npm --prefix tui ci && npm --prefix tui run bundle` (in `plugins/odd-claude`).
-4. Build the payload: `node scripts/release-payload.mjs --version <v> --out <dir> --bundle tui/dist/odd-claude.mjs` (in `plugins/odd-claude`).
-5. Commit `chore(release): <v> [skip ci]` (repo root).
-6. Create an annotated tag `v<v>`.
-7. Push the commit and the tag.
-8. `gh release create v<v> --verify-tag --generate-notes` with the three assets: the payload tarball, `odd-claude.mjs` and `checksums.txt`.
+1. Bump the version: `uv run python scripts/bump_version.py <v>` (it updates `pyproject.toml`; refuses downgrades without `--allow-downgrade`), then `uv lock` to refresh the project entry in `uv.lock`.
+2. Build the assets: `uv run python scripts/release_payload.py --version <v> --bundle <dir>`. It writes the wheel `odd_claude-<v>-py3-none-any.whl`, `odd-claude-payload-<v>.tar.gz` and `checksums.txt` into `<dir>`.
+3. Commit `chore(release): <v>`.
+4. Create an annotated tag `v<v>`.
+5. Push the commit and the tag.
+6. `gh release create v<v> --verify-tag --generate-notes` with the three assets.
 
 ## License and attribution
 

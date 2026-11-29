@@ -26,7 +26,7 @@ COMMANDS = {
 }
 #: Installer verbs, forwarded to `odd_claude.installer` (`status` stays the plugin status above; the installer's own is `python -m odd_claude.installer status`).
 INSTALLER_VERBS = ("install", "update", "uninstall", "rollback", "models", "backups", "reapply")
-USAGE = "usage: odd-claude <command> [args...]\ncommands: " + ", ".join(COMMANDS) + "\nhook <Event> runs a hook; mcp review serves the review MCP server (stdio)."
+USAGE = "usage: odd-claude <command> [args...]\ncommands: " + ", ".join([*COMMANDS, *(v for v in INSTALLER_VERBS if v not in COMMANDS)]) + "\nhook <Event> runs a hook; mcp review serves the review MCP server (stdio)."
 
 
 def main() -> int:

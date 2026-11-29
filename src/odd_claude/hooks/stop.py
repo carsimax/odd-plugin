@@ -7,9 +7,7 @@ question. The review engine is the Phase 3 Python package (`odd_claude.review`).
 import re
 
 from ..lib.agent_status import record_agent_status
-from ..lib.root import odd_claude_root
 from ..lib.state import StateOptions, log_error, update_session_state
-from ..review._paths import js_join
 from ..review.consent import shell_quote
 from ..review.due import GIT_MS, find_due_candidate
 from ..review.mode import ModeOptions, is_global_mode_on, read_review_mode
@@ -35,7 +33,7 @@ def stop(input: HookInput, opts: StateOptions | None = None) -> HookOutput | Non
 
 def _reminder_text(root: str, status: dict, target: dict, opts: StateOptions) -> str:
     def mode_command(verb: str) -> str:
-        return f"node {shell_quote(js_join(odd_claude_root(opts.env), 'dist', 'cli', 'review-mode.js'))} {verb}"
+        return f"odd-claude review-mode {verb}"
 
     rng = f" The candidate is the committed range from base-ref {target['baseRef']} to HEAD (committed-only)." if target["kind"] == "base-diff" else ""
     return "\n".join([

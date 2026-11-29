@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from cli.clikit import base_env, needs_v9_cli, run_py, run_v9
+from lib.conftest import norm_prog
 from lib.test_diff_setup_fs import snapshot
 
 pytestmark = needs_v9_cli
@@ -51,7 +52,7 @@ def run_both(tmp_path, build, runs, env_extra=None):
         for root, run in ((a, run_v9), (b, run_py)):
             env = {**base_env(root / "home"), **{k: v.replace("{R}", str(root)) for k, v in (env_extra or {}).items()}}
             p = run("setup", [x.replace("{R}", str(root)) for x in argv], env, cwd=root)  # a relative --data-dir resolves inside the sandbox
-            res.append((p.returncode, norm(p.stdout, root), norm(p.stderr, root)))
+            res.append((p.returncode, norm_prog(norm(p.stdout, root)), norm_prog(norm(p.stderr, root))))
         assert res[0] == res[1], f"{argv}: v9 {res[0]} / py {res[1]}"
     assert norm_snapshot(b) == norm_snapshot(a)
     return res[0]

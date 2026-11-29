@@ -58,7 +58,7 @@ def test_usage_errors_exit_2_for_unknown_flag_and_missing_value():
     for argv in (["--bogus"], ["--action"]):
         r = coordinator_cli(argv, {})
         assert r.exit_code == 2 and r.stdout == ""
-        assert r.stderr.endswith("usage: coordinator.js [--action on|off|status] [--data-dir <dir>]")
+        assert r.stderr.endswith("usage: odd-claude coordinator [--action on|off|status] [--data-dir <dir>]")
 
 
 def test_set_without_a_data_dir_flag_or_env_writes_to_odd_claude_home_data(tmp_path):

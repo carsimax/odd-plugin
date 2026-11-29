@@ -13,6 +13,8 @@ from typing import Any
 
 import pytest
 
+from lib.conftest import norm_prog_json
+
 DIST = Path(__file__).resolve().parents[2] / "plugins" / "odd-claude" / "dist"
 DIST_LIB = DIST / "lib"
 
@@ -41,7 +43,7 @@ def v9_many(module: str, fn: str, calls: list[list], env: dict | None = None, cw
     )
     if r.returncode != 0:
         raise RuntimeError(f"v9 oracle failed ({module}.{fn}): {r.stderr}")
-    return json.loads(r.stdout)
+    return norm_prog_json(json.loads(r.stdout))  # v9 names its CLIs `node …/x.js`, v10 `odd-claude x`
 
 
 def v9(module: str, fn: str, *args, env: dict | None = None, cwd: str | None = None) -> Any:

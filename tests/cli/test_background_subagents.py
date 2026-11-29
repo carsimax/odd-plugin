@@ -22,5 +22,5 @@ def test_errors_leave_state_untouched(tmp_path):
     assert (bad.exit_code, bad.stdout) == (1, "") and bad.stderr == 'error: invalid action "maybe"; available actions: enable, disable, status'
     for argv in (["--bogus"], ["--action"]):
         r = background_subagents_cli(argv, {})
-        assert r.exit_code == 2 and r.stderr.endswith("usage: background-subagents.js [--action enable|disable|status] [--data-dir <dir>]")
+        assert r.exit_code == 2 and r.stderr.endswith("usage: odd-claude background-subagents [--action enable|disable|status] [--data-dir <dir>]")
     assert os.listdir(tmp_path) == []

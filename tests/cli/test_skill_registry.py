@@ -8,7 +8,7 @@ def refresh(argv, home, cwd):
 
 def test_usage_errors_exit_2(tmp_path):
     r = refresh(["--cwd"], tmp_path, tmp_path)
-    assert (r.exit_code, r.stdout) == (2, "") and r.stderr == "error: usage: --cwd needs a value\nusage: skill-registry.js [--cwd <dir>] [--force]"
+    assert (r.exit_code, r.stdout) == (2, "") and r.stderr == "error: usage: --cwd needs a value\nusage: odd-claude skill-registry [--cwd <dir>] [--force]"
     assert refresh(["--bogus"], tmp_path, tmp_path).stderr.startswith("error: usage: unknown argument --bogus\n")
 
 

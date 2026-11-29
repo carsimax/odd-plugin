@@ -97,6 +97,12 @@ def real_installed_version(env: Mapping[str, str | None] | None = None) -> str |
     try:
         home = env.get("ODD_CLAUDE_HOME") or os.path.join(_home(), ".odd-claude")
         current = os.path.realpath(os.path.join(home, "current"), strict=True)
+        try:  # v10 version dirs carry `VERSION`; v9 ones only `package.json`
+            with open(os.path.join(current, "VERSION"), encoding="utf-8") as f:
+                if text := f.read().strip():
+                    return text
+        except (OSError, UnicodeDecodeError):
+            pass
         with open(os.path.join(current, "package.json"), encoding="utf-8") as f:
             v = js_json_loads(f.read()).get("version")  # type: ignore[union-attr]
         return v if isinstance(v, str) else None
@@ -104,8 +110,12 @@ def real_installed_version(env: Mapping[str, str | None] | None = None) -> str |
         return None
 
 
+# Same two shapes as installer/hooks_config.py `_markers`, without the root.
+_HOOK_CMD = re.compile(r"/dist/hooks/run\.js|-m odd_claude\.hooks\.run(?![\w.])")
+
+
 def real_hook_events(env: Mapping[str, str | None] | None = None) -> list[str] | None:
-    """Hook events of `<CLAUDE_CONFIG_DIR or ~/.claude>/settings.json` running odd-claude's `dist/hooks/run.js`; None when unreadable."""
+    """Hook events of `<CLAUDE_CONFIG_DIR or ~/.claude>/settings.json` running odd-claude's hooks (v9 `dist/hooks/run.js` or v10 `-m odd_claude.hooks.run`); None when unreadable."""
     env = os.environ if env is None else env
     try:
         with open(os.path.join(_config_dir(env), "settings.json"), encoding="utf-8") as f:
@@ -115,13 +125,13 @@ def real_hook_events(env: Mapping[str, str | None] | None = None) -> list[str] |
         hooks = raw.get("hooks") if isinstance(raw, dict) else None
         if hooks is None:
             hooks = {}
-        return [e for e in js_keys(hooks) if re.search(r"/dist/hooks/run\.js", json.dumps(js_get(hooks, e), separators=(",", ":")))]
+        return [e for e in js_keys(hooks) if _HOOK_CMD.search(json.dumps(js_get(hooks, e), separators=(",", ":")))]
     except (OSError, ValueError):
         return None
 
 
 def real_hooks_installed(env: Mapping[str, str | None] | None = None) -> bool | None:
-    """True when settings.json has a hook command running odd-claude's `dist/hooks/run.js`; None when unreadable."""
+    """True when settings.json has a hook command running one of odd-claude's hook commands (v9 or v10); None when unreadable."""
     events = real_hook_events(env)
     return None if events is None else len(events) > 0
 

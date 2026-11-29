@@ -73,15 +73,15 @@ def test_invocations_name_the_final_review_tools_and_the_real_off_switch_no_plac
     for c in e["choices"]:
         assert c["invocation"].startswith("review_answer_consent --contract "), c["invocation"]
     assert e["off_path"]["command"] == off_path_command()
-    assert re.fullmatch(r"node .*[\\/]dist[\\/]cli[\\/]review-mode\.js disable", e["off_path"]["command"])
+    assert e["off_path"]["command"] == "odd-claude review-mode disable"
     assert e["off_path"]["command"] in e["off_path"]["note"]
     assert "<plugin>" not in json.dumps(e)
     assert "review.js" not in json.dumps(e)
 
 
-def test_the_off_switch_honours_claude_plugin_root_and_quotes_it():
-    assert off_path_command({"CLAUDE_PLUGIN_ROOT": "/opt/odd root"}) == "node '/opt/odd root/dist/cli/review-mode.js' disable"
-    assert off_path_command({}).endswith("review-mode.js disable")
+def test_the_off_switch_is_the_odd_claude_command_whatever_the_plugin_root():
+    assert off_path_command({"CLAUDE_PLUGIN_ROOT": "/opt/odd root"}) == "odd-claude review-mode disable"
+    assert off_path_command({}) == "odd-claude review-mode disable"
     assert plugin_root_dir({}) == module_root()
 
 

@@ -5,11 +5,15 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { entry, PLUGIN_ROOT } from "./impl.testkit.js";
+import { basename, dirname, join } from "node:path";
+import { entry, IMPL, PLUGIN_ROOT } from "./impl.testkit.js";
 
 // The shipped payload top-level items, frozen here as the contract (the in-process installer/payload.ts list stays tested there).
 const PAYLOAD_ITEMS: readonly string[] = ["dist", "agents", "workflows", "skills", "claude-md", "rules", "output-styles", "support", "hooks", "statusline", "package.json"];
+
+// The cases below drive the TS scripts (compiled dist/, package.json, plugin.json, marketplace.json, npm build); under py the Python
+// scripts have no such inputs, so these are skipped with this reason and the py variants at the end of the file assert the S2 behaviour.
+const skip = IMPL === "py" ? "TS-only by construction (dist/ drift, npm build, package.json/plugin.json/marketplace.json); see the py variants below" : false;
 
 const sha = (b: Buffer): string => createHash("sha256").update(b).digest("hex");
 // `script` is the plugin-relative path inside the temp layout, where makeRepo copied the entry script.
@@ -42,7 +46,7 @@ function makeRepo() {
   return { root, plugin, put, done: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-test("release-payload: tarball has the versioned top dir with only PAYLOAD_ITEMS and checksums verify", () => {
+test("release-payload: tarball has the versioned top dir with only PAYLOAD_ITEMS and checksums verify", { skip }, () => {
   const r = makeRepo();
   try {
     const out = join(r.root, "out");
@@ -79,7 +83,7 @@ test("release-payload: tarball has the versioned top dir with only PAYLOAD_ITEMS
   }
 });
 
-test("release-payload: deterministic output", () => {
+test("release-payload: deterministic output", { skip }, () => {
   const r = makeRepo();
   try {
     const a = join(r.root, "a");
@@ -94,7 +98,7 @@ test("release-payload: deterministic output", () => {
   }
 });
 
-test("release-payload: --bundle is required, writing nothing", () => {
+test("release-payload: --bundle is required, writing nothing", { skip }, () => {
   const r = makeRepo();
   try {
     const out = join(r.root, "out");
@@ -107,7 +111,7 @@ test("release-payload: --bundle is required, writing nothing", () => {
   }
 });
 
-test("release-payload: fails when dist/ has an untracked new file", () => {
+test("release-payload: fails when dist/ has an untracked new file", { skip }, () => {
   const r = makeRepo();
   try {
     const out = join(r.root, "out");
@@ -123,7 +127,7 @@ test("release-payload: fails when dist/ has an untracked new file", () => {
   }
 });
 
-test("release-payload: --bundle without a value is rejected, writing nothing", () => {
+test("release-payload: --bundle without a value is rejected, writing nothing", { skip }, () => {
   const r = makeRepo();
   try {
     const out = join(r.root, "out");
@@ -136,7 +140,7 @@ test("release-payload: --bundle without a value is rejected, writing nothing", (
   }
 });
 
-test("release-payload: a failing build stops the release, writing nothing", () => {
+test("release-payload: a failing build stops the release, writing nothing", { skip }, () => {
   const r = makeRepo();
   try {
     const out = join(r.root, "out");
@@ -152,7 +156,7 @@ test("release-payload: a failing build stops the release, writing nothing", () =
   }
 });
 
-test("release-payload: fails when the build leaves dist/ different from what is committed", () => {
+test("release-payload: fails when the build leaves dist/ different from what is committed", { skip }, () => {
   const r = makeRepo();
   try {
     const out = join(r.root, "out");
@@ -168,7 +172,7 @@ test("release-payload: fails when the build leaves dist/ different from what is 
   }
 });
 
-test("release-payload: rejects a missing or unsafe version, writing nothing", () => {
+test("release-payload: rejects a missing or unsafe version, writing nothing", { skip }, () => {
   const r = makeRepo();
   try {
     const out = join(r.root, "out");
@@ -186,7 +190,7 @@ test("release-payload: rejects a missing or unsafe version, writing nothing", ()
 
 const pj = (root: string): string => JSON.parse(readFileSync(join(root, "plugins/odd-claude/package.json"), "utf8")).version as string;
 
-test("bump-version: updates package.json, plugin.json and marketplace.json preserving format", () => {
+test("bump-version: updates package.json, plugin.json and marketplace.json preserving format", { skip }, () => {
   const r = makeRepo();
   try {
     r.put(".claude-plugin/plugin.json", '{\n  "name": "odd-claude",\n  "version": "5.3.0"\n}\n');
@@ -202,7 +206,7 @@ test("bump-version: updates package.json, plugin.json and marketplace.json prese
   }
 });
 
-test("bump-version: tolerates missing plugin.json and marketplace.json", () => {
+test("bump-version: tolerates missing plugin.json and marketplace.json", { skip }, () => {
   const r = makeRepo();
   try {
     const res = run(r.plugin, "scripts/bump-version.mjs", ["6.0.0-rc.1"]);
@@ -214,7 +218,7 @@ test("bump-version: tolerates missing plugin.json and marketplace.json", () => {
   }
 });
 
-test("bump-version: rejects bad semver and downgrades, leaving files untouched; --allow-downgrade permits", () => {
+test("bump-version: rejects bad semver and downgrades, leaving files untouched; --allow-downgrade permits", { skip }, () => {
   const r = makeRepo();
   try {
     for (const v of ["5.4", "v5.4.0", "01.2.3", "x"]) {
@@ -234,3 +238,116 @@ test("bump-version: rejects bad semver and downgrades, leaving files untouched; 
     r.done();
   }
 });
+
+// py variants: scripts/release_payload.py and scripts/bump_version.py copied into a temp repo layout, `uv` faked on PATH (no real build, no network).
+if (IMPL === "py") {
+  const FAKE_UV = '#!/bin/sh\n[ -z "${FAKE_UV_FAIL:-}" ] || { echo "uv exploded" >&2; exit 3; }\nwhile [ $# -gt 0 ]; do [ "$1" = "--out-dir" ] && out="$2"; shift; done\nmkdir -p "$out"\nprintf wheel > "$out/odd_claude-${FAKE_WHEEL_VERSION}-py3-none-any.whl"\n';
+  const PYPROJECT = '[project]\nname = "odd-claude"\nversion = "5.3.0"\n';
+
+  function makePyRepo() {
+    const root = mkdtempSync(join(tmpdir(), "odd-relpy-"));
+    mkdirSync(join(root, "scripts"), { recursive: true });
+    for (const n of ["release-payload", "bump-version"] as const) cpSync(entry(n).args[0]!, join(root, "scripts", basename(entry(n).args[0]!)));
+    const put = (rel: string, body: string, mode = 0o644) => {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), body, { mode });
+    };
+    put("plugins/odd-claude/agents/odd-worker.md", "worker ${CLAUDE_PLUGIN_ROOT}\n");
+    put("plugins/odd-claude/support/a/b.md", "doc\n");
+    put("plugins/odd-claude/hooks/run.sh", "#!/bin/sh\n", 0o755);
+    put("plugins/odd-claude/node_modules/x/index.js", "never shipped\n");
+    put("pyproject.toml", PYPROJECT);
+    put("fakebin/uv", FAKE_UV, 0o755);
+    return { root, put, done: () => rmSync(root, { recursive: true, force: true }) };
+  }
+  const runPy = (r: { root: string }, name: "release-payload" | "bump-version", args: string[], env: Record<string, string> = {}) =>
+    spawnSync(entry(name).command, [join(r.root, "scripts", basename(entry(name).args[0]!)), ...args], {
+      cwd: r.root,
+      encoding: "utf8",
+      env: { PATH: `${join(r.root, "fakebin")}:/usr/bin:/bin`, HOME: r.root, FAKE_WHEEL_VERSION: "5.3.0", ...env },
+    });
+  const pyVersion = (r: { root: string }): string => /^version = "(.*)"$/m.exec(readFileSync(join(r.root, "pyproject.toml"), "utf8"))![1]!;
+
+  test("py release-payload: writes the wheel, the versioned payload tarball (only PAYLOAD_ITEMS plus VERSION) and verifying checksums", () => {
+    const r = makePyRepo();
+    try {
+      const out = join(r.root, "out");
+      const res = runPy(r, "release-payload", ["--version", "5.3.0", "--bundle", out]);
+      assert.equal(res.status, 0, res.stderr);
+      const tgz = join(out, "odd-claude-payload-5.3.0.tar.gz");
+      const names = tar(["-tzf", tgz]).split("\n").filter(Boolean).filter((n) => !n.endsWith("/")).sort();
+      assert.deepEqual(names, ["odd-claude-5.3.0/VERSION", "odd-claude-5.3.0/agents/odd-worker.md", "odd-claude-5.3.0/hooks/run.sh", "odd-claude-5.3.0/support/a/b.md"]);
+      const ex = mkdtempSync(join(tmpdir(), "odd-relpy-x-"));
+      try {
+        tar(["-xzf", tgz, "-C", ex]);
+        assert.equal(readFileSync(join(ex, "odd-claude-5.3.0/VERSION"), "utf8"), "5.3.0\n");
+        assert.equal(readFileSync(join(ex, "odd-claude-5.3.0/agents/odd-worker.md"), "utf8"), "worker ${CLAUDE_PLUGIN_ROOT}\n");
+        assert.equal(statSync(join(ex, "odd-claude-5.3.0/hooks/run.sh")).mode & 0o111, 0o111);
+      } finally {
+        rmSync(ex, { recursive: true, force: true });
+      }
+      const lines = readFileSync(join(out, "checksums.txt"), "utf8").trim().split("\n");
+      assert.deepEqual(lines.map((l) => l.split("  ")[1]), ["odd-claude-payload-5.3.0.tar.gz", "odd_claude-5.3.0-py3-none-any.whl"]);
+      for (const l of lines) {
+        const [h, f] = l.split("  ");
+        assert.equal(h, sha(readFileSync(join(out, f!))), f);
+      }
+    } finally {
+      r.done();
+    }
+  });
+
+  test("py release-payload: deterministic output", () => {
+    const r = makePyRepo();
+    try {
+      for (const d of ["a", "b"]) assert.equal(runPy(r, "release-payload", ["--version", "5.3.0", "--bundle", join(r.root, d)]).status, 0);
+      for (const n of ["odd-claude-payload-5.3.0.tar.gz", "checksums.txt"]) assert.deepEqual(readFileSync(join(r.root, "a", n)), readFileSync(join(r.root, "b", n)));
+    } finally {
+      r.done();
+    }
+  });
+
+  test("py release-payload: a missing --bundle, a --bundle without a value, a missing or unsafe version and a failing build write nothing", () => {
+    const r = makePyRepo();
+    try {
+      const out = join(r.root, "out");
+      const cases: Array<[string[], RegExp, Record<string, string>?]> = [
+        [["--version", "5.3.0"], /--bundle <path> is required/],
+        [["--version", "5.3.0", "--bundle"], /--bundle <path> is required/],
+        [["--bundle", out], /--version <v> is required/],
+        [["--version", "../x", "--bundle", out], /invalid version/],
+        [["--version", "5.3.0", "--bundle", out], /uv exploded/, { FAKE_UV_FAIL: "1" }],
+        [["--version", "6.0.0", "--bundle", out], /bump pyproject\.toml first/],
+      ];
+      for (const [args, msg, env] of cases) {
+        const res = runPy(r, "release-payload", args, env);
+        assert.notEqual(res.status, 0, args.join(" "));
+        assert.match(res.stderr, msg);
+        assert.equal(existsSync(out), false, args.join(" "));
+      }
+    } finally {
+      r.done();
+    }
+  });
+
+  test("py bump-version: updates pyproject.toml preserving format; rejects bad semver and downgrades untouched; --allow-downgrade permits", () => {
+    const r = makePyRepo();
+    try {
+      const ok = runPy(r, "bump-version", ["5.4.0"]);
+      assert.equal(ok.status, 0, ok.stderr);
+      assert.equal(readFileSync(join(r.root, "pyproject.toml"), "utf8"), PYPROJECT.replace("5.3.0", "5.4.0"));
+      for (const v of ["5.4", "v5.4.0", "01.2.3", "x"]) {
+        const res = runPy(r, "bump-version", [v]);
+        assert.notEqual(res.status, 0, v);
+        assert.match(res.stderr, /invalid semver/);
+      }
+      assert.match(runPy(r, "bump-version", ["5.3.9"]).stderr, /downgrade/);
+      assert.notEqual(runPy(r, "bump-version", ["5.4.0-rc.1"]).status, 0, "a prerelease of the same version is lower");
+      assert.equal(pyVersion(r), "5.4.0");
+      assert.equal(runPy(r, "bump-version", ["5.3.9", "--allow-downgrade"]).status, 0);
+      assert.equal(pyVersion(r), "5.3.9");
+    } finally {
+      r.done();
+    }
+  });
+}

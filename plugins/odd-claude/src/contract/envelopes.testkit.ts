@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { validate, type Schema } from "./schema.testkit.js";
-import { INTEGRATION_ROOT, PLUGIN_ROOT } from "./impl.testkit.js";
+import { IMPL, INTEGRATION_ROOT, PLUGIN_ROOT } from "./impl.testkit.js";
 import { validateReceipt } from "./store.testkit.js";
 
 // The contract strings and catalogue of the envelopes, frozen here (captured from the TS implementation) so no product module is imported.
@@ -38,8 +38,8 @@ const REASON_DESCRIPTIONS: Readonly<Record<string, string>> = {
   approved_acknowledgement_required: "Approved review awaits its one-shot acknowledgement",
 };
 const shellQuote = (value: string): string => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`);
-/** The real off switch of this installation: `node <plugin root>/dist/cli/review-mode.js disable`. */
-const offPathCommand = (): string => `node ${shellQuote(join(PLUGIN_ROOT, "dist", "cli", "review-mode.js"))} disable`;
+/** The real off switch of this installation: `node <plugin root>/dist/cli/review-mode.js disable` (ts), `odd-claude review-mode disable` (py). */
+const offPathCommand = (): string => IMPL === "py" ? "odd-claude review-mode disable" : `node ${shellQuote(join(PLUGIN_ROOT, "dist", "cli", "review-mode.js"))} disable`;
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 export interface SchemaPatch {

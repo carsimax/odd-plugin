@@ -142,8 +142,8 @@ def test_usage_errors_print_the_usage_line_and_help_wins_over_everything(tmp_pat
     b = Box(tmp_path)
     r = b.run("--mode")
     assert r.exit_code == 2 and r.stdout == ""
-    assert r.stderr.startswith("error: usage: --mode needs a value\nusage: setup.js [--mode default|acceptEdits")
+    assert r.stderr.startswith("error: usage: --mode needs a value\nusage: odd-claude setup [--mode default|acceptEdits")
     assert setup_cli(["--mode", "--apply"], {}).stderr.startswith("error: usage: --mode needs a value\n")
     assert setup_cli(["--restore", "--mode", "plan"], {}).stderr.startswith("error: usage: --restore and --mode are mutually exclusive\n")
     h = setup_cli(["--bogus", "-h"], {})
-    assert h.exit_code == 0 and h.stdout.startswith("usage: setup.js [--mode") and h.stderr == ""
+    assert h.exit_code == 0 and h.stdout.startswith("usage: odd-claude setup [--mode") and h.stderr == ""
