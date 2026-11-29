@@ -50,7 +50,7 @@ def create_review_state(*, lineage_id: str, mode: str, base_tree: str, initial_r
 
 def create_frozen_ledger(rows: list[dict]) -> dict:
     """Upstream `createFrozenLedger`: validates, normalizes severe rows to open and the rest to info, sorts by ID (code-unit order; upstream
-    uses `localeCompare`, which differs only for lowercase IDs, never admitted by the JD ID grammar) and hashes the canonical rows."""
+    uses `localeCompare`, which differs only for IDs outside the JD ID grammar (lowercase, underscores)) and hashes the canonical rows."""
     normalized = []
     for row in copy.deepcopy(rows):
         if not isinstance(row.get("id"), str) or row["id"].strip() == "":

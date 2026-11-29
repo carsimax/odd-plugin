@@ -148,3 +148,11 @@ def test_fix_must_address_every_survivor_and_omissions_or_additions_are_recorded
     }), {"passed": False, "reason": "tests red"})["escalation_reasons"] == ["tests red"]
     with pytest.raises(ValueError, match="exact frozen rows and fix diff"):
         record_judgment_day_rejudgment(fixed, {"request": {**request, "fix_diff": "other"}, "judgeAResults": [], "judgeBResults": []})
+
+
+def test_rejudgment_refuses_a_request_that_does_not_preserve_the_frozen_rows_and_fix_diff():
+    s = record_judgment_day_discovery(judgment_day_state(), {"judgeA": [finding("JD-A-001")], "judgeB": []})
+    s = apply_judgment_day_fix(s, {"candidateTree": "3" * 40, "fixedIds": ["JD-A-001"], "fixDiff": "d"})
+    req = {**judgment_day_rejudgment_request(s), "round": 99}
+    with pytest.raises(ValueError, match="Re-judgment request must preserve exact frozen rows and fix diff"):
+        record_judgment_day_rejudgment(s, {"request": req, "judgeAResults": [], "judgeBResults": []})

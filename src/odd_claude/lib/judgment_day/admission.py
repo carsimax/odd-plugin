@@ -214,7 +214,7 @@ def _clause_diagnostics(dispatch: str) -> list[str]:
 
 
 # --- `## Allowed edit surfaces`: the validity check of upstream parseAllowedEditSurfaces (the diagnostic text of its rejections is not part of this admission).
-_SURFACES_HEADING = re.compile(r"^## Allowed edit surfaces[ \t]*$", re.I | re.M)
+_SURFACES_HEADING = re.compile(_START + r"## Allowed edit surfaces[ \t]*" + _END, re.I)
 _HEADING_LINE = re.compile(r" {0,3}#{1,6} ")
 _LIST_MARKER = re.compile(r"(?:[-*+]|[0-9]+[.)]) +")
 _MARKER_ONLY = re.compile(r"(?:[-*+]|[0-9]+[.)])")

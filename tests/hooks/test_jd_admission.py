@@ -137,3 +137,20 @@ def test_the_lazy_rdd_off_path_runs_the_admission_too(tmp_path):
     denied = json.loads(run_hook_lazy("PreToolUse", stdin(prompt(hash="0" * 64)), opts).stdout)["hookSpecificOutput"]
     assert denied["permissionDecision"] == "deny" and denied["permissionDecisionReason"].startswith(GENERIC_PREFIX)
     assert run_hook_lazy("PreToolUse", stdin(prompt()), opts).stdout == ""
+
+
+def test_duplicate_ids_bad_batch_and_bad_activation_each_get_their_upstream_line(tmp_path, env):
+    assert "Authorized IDs must be a non-empty list of unique IDs." in admit(tmp_path, env, prompt(ids=["JD-A-001", "JD-A-001"])).split("\n")
+    lines = admit(tmp_path, env, prompt().replace("Round: 1 of 2.", "Round: 3 of 2.")).split("\n")
+    assert "The `## Judgment Day correction batch` section must be exactly `Round: 1 of 2.` or `Round: 2 of 2.` followed by `Frozen ledger SHA-256: \\`<64 lowercase hex>\\``." in lines
+    lines = admit(tmp_path, env, prompt().replace("User explicitly requested Judgment Day.", "Maybe.")).split("\n")
+    assert "The `## Judgment Day activation` section must contain only `User explicitly requested Judgment Day.`." in lines
+
+
+def test_a_whole_repository_surface_is_denied_with_the_generic_line_only(tmp_path, env):
+    reason = admit(tmp_path, env, prompt(surfaces=(".",)))
+    assert reason.startswith(GENERIC_PREFIX) and "\n" not in reason
+
+
+def test_a_crlf_canonical_dispatch_is_admitted_like_upstream(tmp_path, env):
+    assert admit(tmp_path, env, prompt().replace("\n", "\r\n")) is None
