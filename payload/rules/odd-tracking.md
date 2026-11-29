@@ -28,10 +28,6 @@ Every task line in `## Tasks` ends with `done when: <observable check>` (the com
 
 At closure, run `odd-claude tasks` (read-only, always exit 0; `--json` for machine output). Fix every finding for the feature document you worked on (stale open tasks, done tasks without a Log entry, tasks without `done when`, missing sections) before reporting completion, closing a task only with git or Log evidence (otherwise report the finding); report findings in other documents without editing them.
 
-#### Plan-check before implementation
-
-For a tracked feature, after creating or revising the document and before the first implementation task: run the lint above, then launch `odd-plan-check` passing only the document locator, never your reasoning, summary or conclusions. It checks the document against `L1` verbatim for missing, unrequested or misread requirements, `done when` checks that are not observable, tasks not linked to an `S#`, and missing Risk lines, and returns finding rows only. One pass, no loop: fix the document yourself (a requirement change follows the Log rule) and ask the human only for a genuine product ambiguity.
-
 #### Research depth without a new phase
 
 Step 3 decides when to research, ask, or challenge. Establish the problem, intended outcome, constraints, and current evidence; inspect relevant code. Adapt depth to uncertainty and consequence: no fixed questionnaire or mandatory rounds. The parent owns product decisions; workers return gaps to the parent rather than assuming choices.
@@ -52,7 +48,7 @@ Run applicable functional checks per task; a task-list checkbox never triggers a
 
 #### Delivery
 
-Delivery follows work units. At feature-document creation, forecast authored changed lines (additions plus deletions, generated files excluded) from the task list, and keep a running count from work-unit commits. Choose one delivery strategy per feature: `single-pr` (default), `ask-on-risk`, `auto-chain`, or `exception-ok`. Under the default, all work-unit commits stay local and reach GitHub as one pull request when the user asks to publish; no chain menu is asked. Past about 400 authored changed lines (forecast or running count), record the slice boundary in the feature document; apply the chosen strategy only when the user asks to publish (push or PR), never before a local work-unit commit. Local work-unit commits stay separate from publishing. When the user picks `ask-on-risk`, it asks once using the ordered oversized-delivery menu; `auto-chain` asks only for a missing chain strategy and slices automatically with a cached choice. When a choice is needed on either chaining path, offer exactly these three semantic outcomes in order (`AskUserQuestion`):
+Delivery follows work units. At feature-document creation, forecast authored changed lines (additions plus deletions, generated files excluded) from the task list, and keep a running count from work-unit commits. Choose one delivery strategy per feature: `ask-on-risk` (default), `auto-chain`, `single-pr`, or `exception-ok`. Past about 400 authored changed lines (forecast or running count), record the slice boundary in the feature document; apply the chosen strategy only when the user asks to publish (push or PR), never before a local work-unit commit. Local work-unit commits stay separate from publishing. `ask-on-risk` asks once using the ordered oversized-delivery menu; `auto-chain` asks only for a missing chain strategy and slices automatically with a cached choice. When a choice is needed on either chaining path, offer exactly these three semantic outcomes in order (`AskUserQuestion`):
 
 1. **Feature/tracker branch chain** — `chain_strategy=feature-branch-chain`.
 2. **Verified default/main branch chain** — `chain_strategy=stacked-to-main`; verify the destination's default branch rather than assuming its name.

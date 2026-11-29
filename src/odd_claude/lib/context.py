@@ -9,8 +9,8 @@ from .js import JS_WS, js_stringify, js_trim, utf16_head, utf16_len
 from .state import StateOptions, read_plugin_state, write_plugin_state
 
 DELEGATION_MODES = ("organic", "full")
-#: Coordinator mode ON by default: `full` delegation unless the user switched it off.
-DEFAULT_DELEGATION = "full"
+#: Organic (Coordinator mode OFF) by default, as upstream DEFAULT_ORCHESTRATOR_MODE; `/odd-coordinator on` or a stored choice wins.
+DEFAULT_DELEGATION = "organic"
 
 
 @dataclass
@@ -23,7 +23,7 @@ class SessionContextInput:
 
 
 def read_delegation_mode(opts: StateOptions | None = None) -> str:
-    """Plugin-wide state `delegation` ({mode}); missing, corrupt or unknown reads as the default (full)."""
+    """Plugin-wide state `delegation` ({mode}); missing, corrupt or unknown reads as the default (organic)."""
     try:
         mode = read_plugin_state("delegation", opts).get("mode")
     except Exception:

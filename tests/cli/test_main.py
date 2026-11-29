@@ -66,7 +66,7 @@ def test_mcp_review_answers_initialize_like_the_phase_3_server(tmp_path):
 def test_module_entry_points_still_behave_as_before(tmp_path):
     r = py(["--help"], tmp_path, module="odd_claude.cli.coordinator")
     assert (r.returncode, r.stdout) == (2, "") and r.stderr == "error: usage: unknown argument --help\nusage: odd-claude coordinator [--action on|off|status] [--data-dir <dir>]\n"
-    assert py(["--action", "status"], tmp_path, module="odd_claude.cli.coordinator").stdout.startswith("coordinator mode: on (default)")
+    assert py(["--action", "status"], tmp_path, module="odd_claude.cli.coordinator").stdout.startswith("coordinator mode: off (default)")
 
 
 def test_command_output_and_exit_code_pass_through(tmp_path):

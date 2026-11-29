@@ -9,7 +9,7 @@ from .state import StateOptions, read_plugin_state, write_plugin_state
 
 #: Agents the profile routes, i.e. every agent file shipped in agents/.
 PROFILE_ROLES = (
-    "odd-explore", "odd-verify", "odd-plan-check", "odd-worker", "odd-jd-fix", "odd-jd-judge-a", "odd-jd-judge-b",
+    "odd-explore", "odd-verify", "odd-worker", "odd-jd-fix", "odd-jd-judge-a", "odd-jd-judge-b",
     "odd-review-readability", "odd-review-reliability", "odd-review-resilience", "odd-review-risk",
 )  # fmt: skip
 #: Aliases the Agent tool's `model` parameter accepts.
@@ -57,7 +57,6 @@ PRESETS: dict[str, Routing] = {
         "odd-explore": _r("haiku", "medium"),
         "odd-worker": _r("sonnet", "medium"),
         "odd-verify": _r("opus", "medium"),
-        "odd-plan-check": _r("sonnet", "medium"),
         "odd-jd-fix": _r("sonnet", "medium"),
         "odd-jd-judge-a": _r("opus", "medium"),
         "odd-jd-judge-b": _r("sonnet", "medium"),
@@ -69,7 +68,6 @@ PRESETS: dict[str, Routing] = {
         "odd-explore": _r("haiku", "low"),
         "odd-worker": _r("sonnet", "low"),
         "odd-verify": _r("haiku", "medium"),
-        "odd-plan-check": _r("haiku", "medium"),
         "odd-jd-fix": _r("sonnet", "low"),
         "odd-jd-judge-a": _r("sonnet", "medium"),
         "odd-jd-judge-b": _r("sonnet", "medium"),
@@ -80,7 +78,6 @@ PRESETS: dict[str, Routing] = {
         "odd-explore": _r("haiku", "medium"),
         "odd-worker": _r("opus", "high"),
         "odd-verify": _r("opus", "high"),
-        "odd-plan-check": _r("opus", "high"),
         "odd-jd-fix": _r("opus", "high"),
         "odd-jd-judge-a": _r("opus", "xhigh"),
         "odd-jd-judge-b": _r("opus", "xhigh"),
@@ -160,11 +157,11 @@ def clear_profile(opts: StateOptions | None = None) -> None:
 def profile_context_line(opts: StateOptions | None = None) -> str:
     """SessionStart context line (the only routing); always present (balanced by default), agent-file roles only."""
     p = read_profile(opts)
-    entries = ", ".join(f"{role}={p.routing[role].model}" for role in PROFILE_ROLES if role in p.routing)
+    entries = ", ".join(f"{role}={p.routing[role].model}{'/' + p.routing[role].effort if p.routing[role].effort else ''}" for role in PROFILE_ROLES if role in p.routing)
     default = " (default)" if p.active == DEFAULT_PROFILE else ""
     return (
         f"Model profile: {p.active}{default}. When you call the Agent tool for one of these odd-claude agents, pass the `model` "
-        f"parameter shown (the agent's own frontmatter model is only the default): {entries}. `/odd-profiles` shows or changes it."
+        f"and `effort` parameters shown as model/effort (an entry with no effort passes `model` only; the agent's own frontmatter is only the default): {entries}. `/odd-profiles` shows or changes it."
     )
 
 

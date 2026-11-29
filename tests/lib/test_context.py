@@ -83,16 +83,16 @@ def test_session_context_carries_background_policy_and_extra_lines():
     assert len(on) < 10000
 
 
-def test_coordinator_mode_defaults_to_full_when_nothing_stored_corrupt_unknown_or_no_dir(opts, tmp_path):
-    assert read_delegation_mode(opts) == "full"
+def test_coordinator_mode_defaults_to_organic_when_nothing_stored_corrupt_unknown_or_no_dir(opts, tmp_path):
+    assert read_delegation_mode(opts) == "organic"
     os.makedirs(opts.data_dir)
     path = os.path.join(opts.data_dir, "delegation.json")
     open(path, "w").write("{not json")
-    assert read_delegation_mode(opts) == "full"
+    assert read_delegation_mode(opts) == "organic"
     write_plugin_state("delegation", {"mode": "bogus"}, opts)
-    assert read_delegation_mode(opts) == "full"
-    assert read_delegation_mode(StateOptions(env={"ODD_CLAUDE_HOME": str(tmp_path / "h")})) == "full"
-    assert read_delegation_mode(StateOptions(data_dir="relative/dir")) == "full"
+    assert read_delegation_mode(opts) == "organic"
+    assert read_delegation_mode(StateOptions(env={"ODD_CLAUDE_HOME": str(tmp_path / "h")})) == "organic"
+    assert read_delegation_mode(StateOptions(data_dir="relative/dir")) == "organic"
 
 
 def test_write_delegation_mode_stores_and_an_invalid_mode_keeps_the_stored_value(opts):
