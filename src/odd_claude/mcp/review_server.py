@@ -1,5 +1,5 @@
 """Review MCP server (port of v9 mcp/review-server.ts): the plugin's stdio MCP server, `python -m odd_claude.mcp.review_server`.
-Minimal JSON-RPC 2.0 / MCP over stdio, newline-delimited, hand-rolled (decision of spikes/py-02-mcp, no SDK):
+Minimal JSON-RPC 2.0 / MCP over stdio, newline-delimited, hand-rolled (from the Phase 0 MCP spike, since removed; no SDK):
   initialize, notifications/initialized, ping, tools/list, tools/call, notifications/cancelled.
 stdout carries protocol messages only; nothing is written to stderr or sent anywhere else.
 

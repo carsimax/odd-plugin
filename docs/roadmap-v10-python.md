@@ -2,7 +2,7 @@
 
 **Goal.** Rebuild odd-claude's deterministic code (hooks, lib, review engine, MCP server, CLI, installer, TUI) in Python 3.14 with Pydantic v2, at behavioral parity with v9, so that the harness can later host its own local-AI services: an own memory (replacing Engram), an own code graph (replacing codegraph) and a curator, backed by Qdrant and Ollama. The tool is personal: it is built to do the job well, not to be fast.
 
-Status: **Phases 0-2 complete (PRs #69, #70, #71 merged); Phase 3 (review engine) in progress on `feat/py-review`.** Date: 2026-11-27. The v1-v9 history is in [roadmap.md](roadmap.md).
+Status: **Phases 0-8.5 complete (Phase 8.5 merged in PR #78, 2026-11-29); Phase 9 (own memory) is next.** Date: 2026-11-29. The v1-v9 history is in [roadmap.md](roadmap.md).
 
 Everything marked *proposal* or *open question* below is not decided. Everything under [Decisions](#2-decisions) is.
 
@@ -304,6 +304,8 @@ Ordered before hooks by decision D2 (2026-11-27): the Stop and PreToolUse hooks 
 
 ### Phase 8.5: Retire legacy TS/JS
 
+**Status: done (PR #78, 2026-11-29).**
+
 Added by decision D1 (2026-11-27). Runs after v10.0.0 and before Phase 9.
 
 - **Goal.** The repo is 100% Python: zero TS/JS and no node dependency.
@@ -403,7 +405,7 @@ Ordering only, no dates.
 
 ## 9. Open questions
 
-Resolved in Phase 0 (evidence: `spikes/py-07-open-questions/README.md`).
+Resolved in Phase 0 (evidence was in `spikes/py-07-open-questions/README.md`; the `spikes/` directory was deleted in Phase 8.5, see git history).
 
 | Question | Decision |
 |----------|----------|

@@ -1,6 +1,6 @@
 """odd-claude version, read from the `pyproject.toml` of the install root (single source of truth); port of v9 lib/version.ts,
-which read `package.json` (docs/contracts/test-mapping.md). shortcut: the default root assumes a source checkout (`<repo>/pyproject.toml`), upgrade when Phase 8.5 retires the TS tree.
-An installed wheel has no pyproject.toml, so the default root falls back to the installed package metadata."""
+which read `package.json` (docs/contracts/test-mapping.md).
+The default root is the source checkout; an installed wheel has no pyproject.toml, so it falls back to the installed package metadata."""
 import tomllib
 from importlib import metadata
 from pathlib import Path
