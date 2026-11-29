@@ -10,7 +10,7 @@ import pytest
 from installer.kit import make_home, make_source, read
 from odd_claude.installer.payload import payload_would_change, stage_payload
 
-SL = Path(__file__).resolve().parents[2] / "plugins" / "odd-claude" / "statusline" / "statusline.sh"
+SL = Path(__file__).resolve().parents[2] / "payload" / "statusline" / "statusline.sh"
 INPUT = json.dumps({"model": {"display_name": "M"}, "workspace": {"current_dir": "/nonexistent-dir", "repo": {"name": "demo"}}})
 needs_jq = pytest.mark.skipif(shutil.which("jq") is None, reason="jq is not installed")
 

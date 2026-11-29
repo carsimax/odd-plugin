@@ -6,7 +6,7 @@ from pathlib import Path
 from odd_claude.installer.claude_md import read_desired_blocks
 from odd_claude.installer.placeholders import resolve_placeholders
 
-ROOT = Path(__file__).resolve().parents[2] / "plugins" / "odd-claude"
+ROOT = Path(__file__).resolve().parents[2] / "payload"
 RULES_BUDGET = 24_000
 CLAUDE_MD_BUDGET = 80_000
 STYLE_BUDGET = 8_000

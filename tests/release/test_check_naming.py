@@ -1,4 +1,4 @@
-"""scripts/check_naming.py through its CLI (port of plugins/odd-claude/scripts/check-naming.mjs: same messages and exit codes)."""
+"""scripts/check_naming.py through its CLI (port of the retired TS check-naming script: same messages and exit codes)."""
 import shutil
 import subprocess
 import sys

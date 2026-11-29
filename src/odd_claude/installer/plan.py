@@ -33,7 +33,7 @@ class UninstallPlan:
 @dataclass
 class InstallOptions:
     paths: InstallPaths
-    #: Release payload root (plugins/odd-claude layout).
+    #: Release payload root (`<repo>/payload`, or an extracted release bundle).
     source_root: str
     version: str
     selection: ModelSelection

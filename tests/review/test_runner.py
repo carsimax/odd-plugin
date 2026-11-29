@@ -16,7 +16,7 @@ from odd_claude.review import runner as R
 from review.conftest import REPO_ROOT
 from review.test_snapshot import _hermetic_git_env, git, write  # noqa: F401
 
-AGENTS_DIR = str(REPO_ROOT / "plugins" / "odd-claude" / "agents")
+AGENTS_DIR = str(REPO_ROOT / "payload" / "agents")
 SUBJECT_HASH = f"sha256:{'7' * 64}"
 LENSES = ["risk", "resilience", "readability", "reliability"]
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"

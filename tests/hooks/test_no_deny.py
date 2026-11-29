@@ -14,7 +14,7 @@ from hooks.stopkit import PKG0
 
 SRC = REPO_ROOT / "src" / "odd_claude"
 HOOKS_SRC = SRC / "hooks"
-PLUGIN = REPO_ROOT / "plugins" / "odd-claude"
+PLUGIN = REPO_ROOT / "payload"
 Q = chr(34)
 FORBIDDEN = re.compile("|".join([f"{Q}de{'ny'}{Q}", f"{Q}as{'k'}{Q}", "permission" + "Decision", f"{Q}decision{Q}\\s*:\\s*{Q}blo{'ck'}{Q}"]))
 
@@ -193,7 +193,7 @@ def test_no_source_constructs_a_permission_decision_the_delivery_check_cannot_de
     for event, groups in cfg["hooks"].items():
         for g in groups:
             for h in g["hooks"]:
-                assert re.search(rf'run\.js" {event}$', h["command"])
+                assert h["command"] == f"odd-claude hook {event}"
 
 
 def test_pre_tool_use_silent_with_rdd_off_with_rdd_on_a_delivery_gets_only_one_additional_context_notice_when_unreviewed(tmp_path):

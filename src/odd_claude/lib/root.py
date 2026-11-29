@@ -1,8 +1,7 @@
-"""Root of the odd-claude install (the dir holding package.json, agents/, dist/ ...), port of v9 lib/root.ts.
-Resolution: `CLAUDE_PLUGIN_ROOT` when set and non-empty, else the module location. v9's root is `<root>/dist/lib/root.js` three
-segments up; the Python module `<repo>/src/odd_claude/lib/root.py` maps to the same install root, `<repo>/plugins/odd-claude`,
-so v9-observable outputs (e.g. the consent off-switch command) are identical.
-shortcut: assumes a source checkout layout; a wheel install has no `plugins/`, upgrade when Phase 8.5 retires the TS tree."""
+"""Root of the odd-claude payload (the dir holding agents/, rules/, hooks/ ...), port of v9 lib/root.ts.
+Resolution: `CLAUDE_PLUGIN_ROOT` when set and non-empty, else the module location: the Python module `<repo>/src/odd_claude/lib/root.py`
+maps to `<repo>/payload`.
+shortcut: assumes a source checkout layout; a wheel install has no `payload/`, upgrade when the wheel ships the payload."""
 import os
 from pathlib import Path
 from typing import Mapping
@@ -10,7 +9,7 @@ from typing import Mapping
 
 def module_root() -> str:
     """The root derived from where this module lives; never reads the environment."""
-    return str(Path(__file__).resolve().parents[3] / "plugins" / "odd-claude")
+    return str(Path(__file__).resolve().parents[3] / "payload")
 
 
 def odd_claude_root(env: Mapping[str, str | None] | None = None) -> str:

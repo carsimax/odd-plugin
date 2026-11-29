@@ -1,8 +1,8 @@
-"""Naming/telemetry guard (port of plugins/odd-claude/scripts/check-naming.mjs, same messages and exit codes): fails when authored files under the plugin
+"""Naming/telemetry guard (port of the retired TS check-naming script, same messages and exit codes): fails when authored files under the plugin
 contain forbidden `gentle-`/`gentle_` identifiers or telemetry markers, or the retired plugin-namespaced references (`odd-claude:<name>`,
 `mcp__plugin_odd-claude_`) in the shipped content; the global install uses bare agent/skill names and `mcp__odd-*` tool names.
 Attributed notices are allowed on lines containing `odd-check: allow` or in files named LICENSE / NOTICE*.
-Usage: uv run python scripts/check_naming.py [root]   (default: plugins/odd-claude)"""
+Usage: uv run python scripts/check_naming.py [root]   (default: payload)"""
 import os
 import re
 import sys
@@ -55,7 +55,7 @@ def scan(root: str) -> list[str]:
 
 
 def main(args: list[str]) -> int:
-    root = os.path.abspath(args[0] if args else Path(__file__).resolve().parents[1] / "plugins" / "odd-claude")
+    root = os.path.abspath(args[0] if args else Path(__file__).resolve().parents[1] / "payload")
     violations = scan(root)
     if violations:
         sys.stderr.write(f"check-naming: {len(violations)} violation(s)\n" + "".join(f"  {v}\n" for v in violations))

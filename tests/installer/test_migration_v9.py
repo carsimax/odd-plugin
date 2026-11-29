@@ -26,12 +26,12 @@ def seed_v9(sb: Sandbox, source: str, user: dict) -> None:
         os.makedirs(os.path.dirname(os.path.join(v, rel)), exist_ok=True)
         with open(os.path.join(v, rel), "w") as f:
             f.write(text)
-    shutil.copytree(os.path.join(source, "hooks"), os.path.join(v, "hooks"))  # a v9 version dir carries hooks/hooks.json
+    shutil.copytree(os.path.join(source, "payload", "hooks"), os.path.join(v, "hooks"))  # a v9 version dir carries hooks/hooks.json
     os.symlink(f"versions/{V9_VERSION}", os.path.join(sb.odd_home, "current"))
     use_profile("balanced", StateOptions(data_dir=os.path.join(sb.odd_home, "data")))  # the profiles state v9 wrote
     current = os.path.join(sb.odd_home, "current")
-    settings = merge_hooks(user, build_hook_entries(source, None, None, shape="v9"))
-    settings = {**settings, "hooks": {e: [{**g, "hooks": [{**h, "command": h["command"].replace(source, current)} for h in g["hooks"]]} for g in gs] for e, gs in settings["hooks"].items()}}
+    settings = merge_hooks(user, build_hook_entries(os.path.join(source, "payload"), None, None, shape="v9"))
+    settings = {**settings, "hooks": {e: [{**g, "hooks": [{**h, "command": h["command"].replace(os.path.join(source, "payload"), current)} for h in g["hooks"]]} for g in gs] for e, gs in settings["hooks"].items()}}
     with open(os.path.join(sb.claude_dir, "settings.json"), "w") as f:
         f.write(json.dumps({**settings, "outputStyle": "odd"}, indent=2) + "\n")
     with open(sb.claude_state, "w") as f:

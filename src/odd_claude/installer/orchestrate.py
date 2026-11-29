@@ -235,9 +235,7 @@ def _resolve_source(o: InstallFlowOptions, ctx: FlowContext, dry: bool, work: di
             raise ValueError(f"--source {root} has no pyproject.toml (expected the repository root)")
         version = plugin_version(root)
         assert_version(version)
-        # shortcut: the payload still lives under plugins/odd-claude while the TS tree exists; a flat tree (payload next to pyproject.toml) is the release shape, upgrade when Phase 8.5 moves it.
-        nested = os.path.join(root, "plugins", "odd-claude")
-        payload = nested if os.path.isdir(os.path.join(nested, "hooks")) else root
+        payload = os.path.join(root, "payload")
         return _ResolvedSource(version, f"local checkout {root} (v{version})", payload, VenvSpec(wheel_source=root, run=_venv_run(o.runner, ctx.env)))
     repo = release_repo(o.env)
     latest = check_latest(o.runner, o.env, state_path=None if dry else ctx.managed.state_path, force=o.force)

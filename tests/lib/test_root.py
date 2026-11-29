@@ -1,5 +1,5 @@
-"""Port of v9 lib/root.spec.ts. Python's "plugin root" is the v9 install root `<repo>/plugins/odd-claude` (the dir holding
-package.json, agents/, dist/), found from this module's location, so the off-switch command keeps naming the real review-mode CLI."""
+"""Port of v9 lib/root.spec.ts. The payload root `<repo>/payload` (the dir holding
+agents/, rules/, hooks/), found from this module's location, so the off-switch command keeps naming the real review-mode CLI."""
 from pathlib import Path
 
 from odd_claude.lib.root import module_root, odd_claude_root
@@ -12,7 +12,7 @@ def test_claude_plugin_root_wins_when_set_and_non_empty():
 def test_without_the_env_or_empty_the_root_is_the_module_relative_package_root():
     assert odd_claude_root({}) == module_root()
     assert odd_claude_root({"CLAUDE_PLUGIN_ROOT": ""}) == module_root()
-    assert (Path(module_root()) / "package.json").exists()
+    assert Path(module_root()) == Path(__file__).resolve().parents[2] / "payload"
     assert (Path(module_root()) / "agents").exists()
 
 

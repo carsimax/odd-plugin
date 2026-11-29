@@ -5,7 +5,7 @@ from pathlib import Path
 from odd_claude.installer.claude_md import read_desired_blocks
 from odd_claude.installer.placeholders import resolve_placeholders
 
-ROOT = Path(__file__).resolve().parents[2] / "plugins" / "odd-claude"
+ROOT = Path(__file__).resolve().parents[2] / "payload"
 CARD_RULES = ["odd-delegation.md", "odd-verification.md", "odd-skills.md"]
 EXPECTED_IDS = ["identity", "continuity", "protocol", "task-size", "delegation", "language", "safety", "memory", "codegraph"]
 VALUES = {"root": "/Users/someone/.odd-claude/current", "data": "/Users/someone/.odd-claude/data"}
@@ -89,7 +89,7 @@ def test_restored_rules():
     k = read("rules/odd-skills.md")
     assert "the parent continues without project skill injection and reports `skill_resolution: none`" in k
     assert "during normal runtime" in k
-    assert "orchestrator rules" in read("README.md").split("\n")[2]
+    assert "orchestrator rules" in (ROOT.parent / "docs" / "manual.md").read_text(encoding="utf-8").split("\n")[2]
 
 
 def test_claude_md_block_ids():

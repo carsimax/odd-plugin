@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "plugins" / "odd-claude"
+PLUGIN = ROOT / "payload"
 PAYLOAD_ITEMS = ("agents", "workflows", "skills", "claude-md", "rules", "output-styles", "support", "statusline")
 NODE_TEXT = re.compile(r"node [^ ]*dist/|dist/cli/|\b[a-z-]+\.js\b|\bnpm (test|run|ci|install)\b")
 

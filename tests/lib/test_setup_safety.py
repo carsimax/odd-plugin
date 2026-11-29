@@ -92,7 +92,7 @@ def test_a_dangling_symlink_is_an_error_and_nothing_is_written(s):
 
 
 def test_skill_md_never_lets_user_argument_text_reach_a_bang_shell_command():
-    text = (ROOT / "plugins" / "odd-claude" / "skills" / "odd-setup" / "SKILL.md").read_text(encoding="utf-8")
+    text = (ROOT / "payload" / "skills" / "odd-setup" / "SKILL.md").read_text(encoding="utf-8")
     bang = [line for line in text.split("\n") if "!`" in line]
     assert bang, "expects at least one ! injection"
     for line in bang:

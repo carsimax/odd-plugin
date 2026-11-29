@@ -14,7 +14,7 @@ from odd_claude.review.mode import ModeOptions, set_review_mode
 from hooks.hookkit import REPO_ROOT, SAFE_ENV, git, log_lines
 from hooks.stopkit import PKG0, PKG_DEP
 
-HOOKS = REPO_ROOT / "plugins" / "odd-claude" / "hooks" / "hooks.json"
+HOOKS = REPO_ROOT / "payload" / "hooks" / "hooks.json"
 
 
 def inputs_for(cwd):

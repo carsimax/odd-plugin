@@ -71,11 +71,12 @@ def machine(plugin_ids=(), fail_on=None, rel=None, extra=None):
 
 
 def checkout(base, version="9.9.9", hooks=None):
-    """A `--source` tree: the release payload plus a pyproject.toml carrying the version."""
-    root = make_source(base)
+    """A `--source` tree: the release payload under `payload/` plus a pyproject.toml carrying the version."""
+    root = tempfile.mkdtemp(prefix="odd-checkout-", dir=str(base))
+    os.rename(make_source(base), os.path.join(root, "payload"))
     put(root, "pyproject.toml", f'[project]\nname = "odd-claude"\nversion = "{version}"\n')
     if hooks is not None:
-        put(root, "hooks/hooks.json", json.dumps(hooks))
+        put(root, "payload/hooks/hooks.json", json.dumps(hooks))
     return root
 
 
@@ -669,7 +670,7 @@ def test_a_missing_claude_cli_is_reported_not_raised(tmp_path):
 def test_lists_the_backups_made_by_a_reinstall_over_an_edited_file(tmp_path):
     home, env, source, ctx = setup(tmp_path)
     install(home, env, source)
-    put(source, "agents/odd-worker.md", "---\nname: odd-worker\ndescription: changed\n---\nnew body\n")
+    put(source, "payload/agents/odd-worker.md", "---\nname: odd-worker\ndescription: changed\n---\nnew body\n")
     install(home, env, source)
     assert len(backups_of(env, home)) >= 1 and os.path.exists(ctx.paths.backups_dir)
 
