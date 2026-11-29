@@ -1,4 +1,5 @@
-"""Blocking PreToolUse guards restored from gentle-shell (S6): hard-deny and confirm-class Bash commands, sensitive paths and child safety.
+"""Blocking PreToolUse guards restored from gentle-shell (S6): hard-deny and confirm-class Bash commands, sensitive paths and child safety, plus the
+Judgment Day fix-dispatch admission (S5b) on the Agent tool launching `odd-jd-fix`.
 `guard_decision` returns the `hookSpecificOutput` decision (`permissionDecision` deny or ask, with its reason) or None. It fails open on any
 error, like every hook. Messages are the upstream ones with "Gentle AI" replaced by "odd-claude"."""
 from collections.abc import Mapping
@@ -35,6 +36,11 @@ def guard_decision(input: Any, opts: StateOptions | None = None) -> dict[str, An
         path = find_sensitive_tool_path(tool, tool_input)
         if path is not None:
             return _decision("deny", sensitive_path_message(path))
+        if tool in ("Agent", "Task") and isinstance(tool_input, dict) and tool_input.get("subagent_type") == "odd-jd-fix":
+            from ..judgment_day.admission import reject_invalid_fix_dispatch  # loaded only for an odd-jd-fix launch
+
+            reason = reject_invalid_fix_dispatch(tool_input)
+            return None if reason is None else _decision("deny", reason)
         command = tool_input.get("command") if tool == "Bash" and isinstance(tool_input, dict) else None
         if not isinstance(command, str):
             return None

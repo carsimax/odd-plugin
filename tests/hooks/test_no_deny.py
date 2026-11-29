@@ -34,7 +34,7 @@ def test_no_source_or_hook_config_returns_or_declares_a_deny_ask_block_decision(
 def test_hooks_json_registers_the_advisory_events_plus_the_delivery_notice():
     cfg = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
     assert sorted(cfg["hooks"]) == ["PostToolUse", "PreToolUse", "SessionEnd", "SessionStart", "Stop", "StopFailure", "SubagentStart", "SubagentStop", "UserPromptSubmit"]
-    assert [g.get("matcher") for g in cfg["hooks"]["PreToolUse"]] == ["Bash|Edit|Write|NotebookEdit|Read|Grep|Glob"]
+    assert [g.get("matcher") for g in cfg["hooks"]["PreToolUse"]] == ["Bash|Edit|Write|NotebookEdit|Read|Grep|Glob|Agent|Task"]
 
 
 def test_post_tool_use_outputs_are_advisory_only_additional_context_exit_0_never_a_decision(tmp_path):
@@ -83,7 +83,7 @@ def test_the_delegation_rule_carries_coordinator_mode_is_listed_in_sources_and_c
 
 
 def test_admission_rules_and_the_judgment_day_skill_state_their_rules_without_claiming_a_hook_enforces_them():
-    for f in ("rules/odd-delegation.md", "rules/odd-verification.md", "skills/judgment-day/SKILL.md"):
+    for f in ("rules/odd-delegation.md", "rules/odd-verification.md"):
         text = (PLUGIN / f).read_text(encoding="utf-8")
         assert "No hook enforces" in text, f
         assert not re.search(r"hook for this dispatch is planned|Phase 3 hook", text, re.I), f

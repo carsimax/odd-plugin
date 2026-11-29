@@ -115,6 +115,6 @@ def test_run_hook_lazy_logs_the_same_handler_error_as_run_hook_for_a_non_object_
 
 def test_pre_tool_use_with_rdd_off_still_answers_the_advisory_notices_the_bash_delivery_notice_needs_rdd_on(tmp_path):
     raw = json.loads(HOOKS.read_text(encoding="utf-8"))
-    assert [e.get("matcher") for e in raw["hooks"]["PreToolUse"]] == ["Bash|Edit|Write|NotebookEdit|Read|Grep|Glob"]
+    assert [e.get("matcher") for e in raw["hooks"]["PreToolUse"]] == ["Bash|Edit|Write|NotebookEdit|Read|Grep|Glob|Agent|Task"]
     for tool_name in ("Read", "Agent", "mcp__x__y", "bash", ""):
         assert pre_tool_use({"session_id": "s1", "cwd": str(tmp_path / "project"), "tool_name": tool_name, "tool_input": {"command": " ".join(["git", "push", "origin", "main"])}}, StateOptions(data_dir=str(tmp_path))) is None, tool_name

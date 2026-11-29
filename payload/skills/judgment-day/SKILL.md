@@ -11,7 +11,7 @@ metadata:
 
 Load this skill only when the user explicitly requests Judgment Day, Judgement Day, dual/adversarial review, or an equivalent trigger. Resolve one exact target before starting.
 
-Judgment Day is a standalone developer tool: judges run whenever asked and need no review transaction or delivery-receipt machinery to start. Judgment Day is independent: it neither enables nor replaces ordinary review; a separately requested ordinary review remains independent.
+Judgment Day is a standalone developer tool: judges run whenever asked, on any runtime, and need no review transaction, runtime identity, or delivery-receipt machinery to start. Judgment Day is independent: it neither enables nor replaces ordinary review; a separately requested ordinary review remains independent.
 
 Judgment Day starts only when explicitly requested. It does not start, configure, or consume ordinary review for that lineage.
 
@@ -55,7 +55,7 @@ Use only BLOCKER, CRITICAL, WARNING, or SUGGESTION as severity values. BLOCKER a
 
 ## Fix Boundary
 
-Launch the fix agent with the `Agent` tool, `subagent_type: "odd-jd-fix"`, once per round, as one standalone agent with this exact Markdown shape. This is the single definition of the dispatch shape (the `odd-delegation` rule points here). No hook enforces this dispatch shape: it is a rule the parent follows. The `## Judgment Day activation` section contains only `User explicitly requested Judgment Day.`. The parent replaces the example ID, frozen ledger hash, row data, and surface with parent-authorized values. The correction batch contains only one round (`1 of 2` or `2 of 2`) and one lowercase SHA-256 of the canonical compact, sorted-key JSON of the array of the dispatched rows (not of their text; the "Frozen ledger" label covers only those rows). IDs follow `JD-[A-Z][A-Z0-9]*-\d+`, such as `JD-A-001`. The exact frozen finding rows are one JSON object per line, use only the canonical row fields, and exactly match the authorized IDs.
+A standalone `odd-jd-fix` dispatch (the `Agent` tool with `subagent_type: "odd-jd-fix"`) requires no native review lineage and is accepted only as one standalone agent with this exact Markdown shape. The `## Judgment Day activation` section contains only `User explicitly requested Judgment Day.`. The parent replaces the example ID, frozen ledger hash, row data, and surface with parent-authorized values. The correction batch contains only one round (`1 of 2` or `2 of 2`) and one lowercase SHA-256. The exact frozen finding rows are one JSON object per line, use only the canonical row fields, and exactly match the authorized IDs. Authorized IDs and row IDs must match `JD-[A-Z][A-Z0-9]*-\d+` (the lens-letter segment is mandatory: `JD-A-001` is valid, `JD-001` is rejected). The `Frozen ledger SHA-256` label is a consumed contract and is not renamed; it covers the dispatched rows only. Its preimage is the JSON array of the dispatched rows (the parsed objects in dispatch order), serialized as canonical compact, sorted-keys JSON (no whitespace, object keys sorted, e.g. `[{"evidence_claim":...,"id":...}]`), then SHA-256 as lowercase hex. It is not the hash of the row text, of a single row line, or of the full ledger. A rejected dispatch states the expected digest.
 
 ```markdown
 ## Judgment Day activation
@@ -87,7 +87,7 @@ Judgment Day performs no commit, push, PR creation, release, publication, or ver
 
 ## Output Contract
 
-Return target, frozen finding IDs, fix rounds used, final verification evidence, skill resolution, and terminal judgment. Never claim actor output or a prose ledger is authoritative. Compute the frozen ledger SHA-256 over the JSON array of the dispatched rows in canonical compact, sorted-key form (for example `printf '%s\n' <rows> | jq -S -c -s -j . | shasum -a 256`), never by hand and never over the row text.
+Return target, frozen finding IDs, fix rounds used, final verification evidence, skill resolution, and terminal judgment. Never claim actor output or a prose ledger is authoritative.
 
 ## References
 
