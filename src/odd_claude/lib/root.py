@@ -1,7 +1,8 @@
 """Root of the odd-claude payload (the dir holding agents/, rules/, hooks/ ...), port of v9 lib/root.ts.
 Resolution: `CLAUDE_PLUGIN_ROOT` when set and non-empty, else the module location: the Python module `<repo>/src/odd_claude/lib/root.py`
-maps to `<repo>/payload`.
-shortcut: assumes a source checkout layout; a wheel install has no `payload/`, upgrade when the wheel ships the payload."""
+maps to `<repo>/payload` in a source checkout;
+an installed v10 venv `<version>/venv` resolves to `<version>` (see module_root).
+"""
 import os
 import sys
 from pathlib import Path

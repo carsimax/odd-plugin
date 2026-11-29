@@ -54,3 +54,11 @@ def test_venv_without_payload_items_falls_back(tmp_path):
     (tmp_path / "venv").mkdir()
     fake_file = tmp_path / "venv/lib/python3.12/site-packages/odd_claude/lib/root.py"
     assert module_root(file=fake_file, prefix=tmp_path / "venv") == str(fake_file.resolve().parents[3] / "payload")
+
+
+def test_installed_venv_through_current_symlink_resolves_version_dir(tmp_path):
+    v = tmp_path / "versions" / "10.0.0"
+    (v / "agents").mkdir(parents=True); (v / "hooks").mkdir(); (v / "hooks" / "hooks.json").write_text("{}")
+    (v / "venv").mkdir(); (tmp_path / "current").symlink_to(v)
+    f = v / "venv/lib/python3.14/site-packages/odd_claude/lib/root.py"
+    assert module_root(file=f, prefix=tmp_path / "current" / "venv") == str(v.resolve())
