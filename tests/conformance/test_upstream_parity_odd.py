@@ -45,9 +45,9 @@ def test_upstream_sections_exist_and_triggers_follow_upstream_numbering():
     assert not re.search(r"^7\. ", deleg, re.M)
 
 
-def test_default_coordinator_text_is_organic():
-    assert "Default is OFF (organic)" in read("claude-md/05-delegation.md")
-    assert "Default is ON" not in read("claude-md/05-delegation.md")
+def test_default_coordinator_text_is_full_delegation():
+    assert "Default is ON (full delegation)" in read("claude-md/05-delegation.md")
+    assert "Default is OFF" not in read("claude-md/05-delegation.md")
 
 
 def _frontmatter(text: str) -> dict[str, str]:

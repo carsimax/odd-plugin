@@ -6,7 +6,7 @@ A global Claude Code harness (installed with a TUI, no longer a plugin) that por
 
 ODD, RDD and Judgment Day follow gentle-shell 1:1 again; the intentional differences are in `docs/contracts/upstream-parity.md`.
 
-- ODD: organic delegation is the default (Coordinator mode OFF unless chosen). The Delegation Triggers follow upstream (Evidence budget, Mapping with backstop, Write, Context, Per-action, Verification). `odd-plan-check` is removed. The profile line shows `role=model/effort`, with no effort for haiku.
+- ODD: Coordinator mode is ON (full delegation) by default, a deliberate deviation from upstream organic; `/odd-coordinator off` chooses organic. The Delegation Triggers follow upstream (Evidence budget, Mapping with backstop, Write, Context, Per-action, Verification). `odd-plan-check` is removed. The profile line shows `role=model/effort`, with no effort for haiku.
 - RDD: on by default unless a choice is recorded; one correction attempt, then escalate; the in-memory session permission replaces the feature-document `## Log` standing consent; forecasts are relayed, then resubmitted.
 - Guards: see [Guards](#guards-pretooluse). The opt-in deny profile is retired.
 - Judgment Day: upstream wording; a hook refuses an `odd-jd-fix` launch that breaks the admission rules; the judges have no Bash.
@@ -408,7 +408,7 @@ All of these lifecycle hooks are advisory (the PreToolUse guards are separate, s
 
 ### Coordinator mode (full delegation)
 
-`/odd-coordinator [on|off|status]` switches the delegation mode; **OFF (organic) by default**. When on, the session context says `Coordinator mode: ON` and `rules/odd-delegation.md` holds its rules: the main thread does not implement and sends every authorized change to a bounded `odd-worker` (a general-purpose `Agent` is the reported fallback). When off, the orchestrator works inline and delegates only when a trigger fires. The mode is stored in the plugin data dir (`delegation.json`) and applies from the next session start (or `/clear`).
+`/odd-coordinator [on|off|status]` switches the delegation mode; **ON (full delegation) by default**. When on, the session context says `Coordinator mode: ON` and `rules/odd-delegation.md` holds its rules: the main thread does not implement and sends every authorized change to a bounded `odd-worker` (a general-purpose `Agent` is the reported fallback). When off, the orchestrator works inline and delegates only when a trigger fires. The mode is stored in the plugin data dir (`delegation.json`) and applies from the next session start (or `/clear`).
 
 This is a **rule the orchestrator follows, not enforcement**: no hook blocks `Edit`/`Write` in either mode. The same holds for the writer `## Allowed edit surfaces` section, the verifier `Risk:` line and the Judgment Day fix dispatch shape: `rules/odd-delegation.md`, `rules/odd-verification.md` and the `judgment-day` skill state them as rules.
 

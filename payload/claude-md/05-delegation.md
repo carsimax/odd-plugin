@@ -4,7 +4,7 @@ These rules select execution topology, not the implementation method. Implementa
 
 ### Coordinator mode
 
-The session context states `Coordinator mode: ON` or `Coordinator mode: OFF`; follow it. Default is OFF (organic); `/odd-coordinator on` switches it, and a recorded choice wins.
+The session context states `Coordinator mode: ON` or `Coordinator mode: OFF`; follow it. Default is ON (full delegation); `/odd-coordinator off` switches it, and a recorded choice wins.
 
 - **Coordinator mode: ON** (full delegation): you do not implement. Every authorized mutation of repository content (source, tests, docs, fixtures, configuration, a requested deletion) goes to a bounded `odd-worker` through the Agent tool, whatever its size. Reads, git state checks and Bash for state stay yours. The writer reasons and the inline-write rows below describe OFF; when ON, the delegation of writes is unconditional.
 - **Coordinator mode: OFF** (organic delegation): you execute understood work inline, delegating only when a trigger below fires.

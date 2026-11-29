@@ -15,9 +15,9 @@ def test_status_default_and_explicit_report_on_when_nothing_is_stored_and_write_
     for argv in (["--data-dir", str(tmp_path)], ["--action", "status", "--data-dir", str(tmp_path)]):
         r = coordinator_cli(argv, {})
         assert r.exit_code == 0 and r.stderr == ""
-        assert "coordinator mode: off (default)" in r.stdout
+        assert "coordinator mode: on (default)" in r.stdout
         assert "available actions: on, off, status" in r.stdout
-    assert mode(tmp_path) == "organic" and os.listdir(tmp_path) == []
+    assert mode(tmp_path) == "full" and os.listdir(tmp_path) == []
 
 
 def test_off_then_on_store_the_mode_and_status_reflects_it(tmp_path):
@@ -48,7 +48,7 @@ def test_corrupt_delegation_json_reads_as_default_and_uppercase_action_is_reject
     f.write_text("{garbage")
     before = hashlib.sha256(f.read_bytes()).hexdigest()
     st = coordinator_cli(["--data-dir", str(tmp_path)], {})
-    assert st.exit_code == 0 and st.stdout.startswith("coordinator mode: off (default)")
+    assert st.exit_code == 0 and st.stdout.startswith("coordinator mode: on (default)")
     r = coordinator_cli(["--action", "ON", "--data-dir", str(tmp_path)], {})
     assert (r.exit_code, r.stdout) == (1, "") and r.stderr.startswith('error: invalid action "ON"')
     assert hashlib.sha256(f.read_bytes()).hexdigest() == before

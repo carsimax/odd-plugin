@@ -35,7 +35,7 @@ def test_s21_preserve_successful_coordinator_status():
         r = run("coordinator", ["--action", "status", "--data-dir", d])
         assert r.returncode == 0
         assert r.stderr == ""
-        assert re.search(r"^coordinator mode: off \(default\)\n", r.stdout)
+        assert re.search(r"^coordinator mode: on \(default\)\n", r.stdout)
     finally:
         shutil.rmtree(d, ignore_errors=True)
 

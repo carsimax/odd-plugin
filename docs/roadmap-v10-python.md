@@ -331,7 +331,7 @@ Runs before Phase 9 (after Phase 8.5).
 
 - **Goal.** 1:1 functional parity of ODD, RDD and Judgment Day with gentle-shell, reverting the earlier flow customizations. The intentional differences are listed in `docs/contracts/upstream-parity.md`.
 - **Scope.**
-  - ODD: organic delegation by default, upstream Delegation Triggers, `odd-plan-check` removed, `ask-on-risk` delivery default, `role=model/effort` in the profile line.
+  - ODD: Coordinator mode stays ON (full delegation) by default (user request, deviates from upstream organic), upstream Delegation Triggers, `odd-plan-check` removed, `ask-on-risk` delivery default, `role=model/effort` in the profile line.
   - RDD: on by default, one correction attempt, session standing permission, forecasts relayed then resubmitted.
   - Guards: PreToolUse hard deny, ask on `git push`/publish/data loss, sensitive paths; the deny profile retired.
   - JD: the reducer, the `odd-jd-fix` admission hook, upstream wording, Bash-free judges.

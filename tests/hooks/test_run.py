@@ -43,7 +43,7 @@ def test_session_start_context_keeps_only_dynamic_lines_for_every_source(tmp_pat
     for source in ("startup", "resume", "clear", "compact", None):
         inp = {"session_id": "s"} if source is None else {"session_id": "s", "source": source}
         ctx = json.loads(hook("SessionStart", inp, tmp_path).stdout)["hookSpecificOutput"]["additionalContext"]
-        assert "Coordinator mode: OFF" in ctx
+        assert "Coordinator mode: ON" in ctx
         assert "cards" not in ctx
         assert len(ctx) < 10000
 

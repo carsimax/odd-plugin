@@ -36,7 +36,7 @@ def test_session_start_without_a_data_dir_env_or_session_id_still_injects_the_co
     env = {"CLAUDE_PLUGIN_ROOT": "/r/odd", "ODD_CLAUDE_HOME": str(tmp_path), "ODD_CLAUDE_NO_SKILL_REGISTRY": "1", "ODD_CLAUDE_NO_CODEGRAPH_WARMUP": "1"}
     r = run_hook("SessionStart", json.dumps({"cwd": "/w/p"}), StateOptions(env=env))
     ctx = json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]
-    assert "Coordinator mode: OFF" in ctx
+    assert "Coordinator mode: ON" in ctx
     assert "Session scratch" not in ctx
 
 
