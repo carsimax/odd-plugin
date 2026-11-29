@@ -149,3 +149,34 @@ def test_doctor_and_status_see_a_v10_install(tmp_path):
     items = {i.id: i for i in collect_doctor(d).items}
     assert (items["install"].status, items["hooks"].status) == ("ok", "ok")
     assert "10.0.0" in items["install"].detail
+
+
+def test_v10_hook_with_odd_claude_home_prefix_is_detected_and_foreign_hooks_are_not(tmp_path):
+    cfg = tmp_path / "cfg"
+    cfg.mkdir()
+    env = {"CLAUDE_CONFIG_DIR": str(cfg)}
+
+    def put(cmd):
+        (cfg / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": cmd}]}]}}))
+
+    put('ODD_CLAUDE_HOME="/x y" "/x y/current/venv/bin/python" -m odd_claude.hooks.run Stop')
+    assert real_hook_events(env) == ["Stop"]
+    for foreign in ("python -m my_odd_claude.hooks.runner", "python -m odd_claude.hooks.runner", "python -m odd_claude.hooks.run_x", "echo odd_claude hooks run", "node /x/run.js", "node /x/hooks/run.js"):
+        put(foreign)
+        assert real_hook_events(env) == [] and real_hooks_installed(env) is False
+
+
+def test_whitespace_only_VERSION_falls_back_to_package_json(tmp_path):
+    env = _v10_sandbox(tmp_path)
+    v = tmp_path / "odd" / "versions" / "10.0.0"
+    (v / "package.json").write_text(json.dumps({"version": "9.2.0"}))
+    (v / "VERSION").write_text("  \n\t\n")
+    assert real_installed_version(env) == "9.2.0"
+
+
+def test_undecodable_VERSION_falls_back_to_package_json(tmp_path):
+    env = _v10_sandbox(tmp_path)
+    v = tmp_path / "odd" / "versions" / "10.0.0"
+    (v / "package.json").write_text(json.dumps({"version": "9.2.0"}))
+    (v / "VERSION").write_bytes(b"\xff\xfe")
+    assert real_installed_version(env) == "9.2.0"

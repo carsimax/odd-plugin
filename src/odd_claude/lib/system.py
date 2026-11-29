@@ -101,7 +101,7 @@ def real_installed_version(env: Mapping[str, str | None] | None = None) -> str |
             with open(os.path.join(current, "VERSION"), encoding="utf-8") as f:
                 if text := f.read().strip():
                     return text
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             pass
         with open(os.path.join(current, "package.json"), encoding="utf-8") as f:
             v = js_json_loads(f.read()).get("version")  # type: ignore[union-attr]
@@ -111,7 +111,7 @@ def real_installed_version(env: Mapping[str, str | None] | None = None) -> str |
 
 
 # Same two shapes as installer/hooks_config.py `_markers`, without the root.
-_HOOK_CMD = re.compile(r"/dist/hooks/run\.js|-m odd_claude\.hooks\.run")
+_HOOK_CMD = re.compile(r"/dist/hooks/run\.js|-m odd_claude\.hooks\.run(?![\w.])")
 
 
 def real_hook_events(env: Mapping[str, str | None] | None = None) -> list[str] | None:
