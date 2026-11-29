@@ -10,9 +10,11 @@ NODE_TEXT = re.compile(r"node [^ ]*dist/|dist/cli/|\b[a-z-]+\.js\b|\bnpm (test|r
 
 #: S5 (d): project-side script text, not odd runtime.
 PAYLOAD_ALLOW = {"skills/tui-design/references/visual-loop.md"}
-#: S5 (d): intentional v9-compatibility code (it reads/rewrites v9 installs, hooks and plugin state);
+#: S5 (d): intentional v9-compatibility code (it reads/rewrites v9 installs, hooks and plugin state; lib/status.py has no hits);
 #: and review/risk.py, whose literals are patterns of the reviewed repository's own file names (e.g. `jest.config.js`), not hints.
-PY_ALLOW = ("installer/", "lib/system.py", "lib/status.py", "lib/session_integrations.py", "review/risk.py")
+PY_ALLOW = ("installer/", "lib/system.py", "review/risk.py")
+#: Exact internal argv literals of the detached-spawn shim (it maps the v9 script name to the `odd_claude.cli.<name>` module).
+LITERAL_ALLOW = {("lib/session_integrations.py", "codegraph-warm.js"), ("lib/session_integrations.py", "skill-registry.js")}
 
 
 def _docstring_nodes(tree: ast.AST) -> set[int]:
@@ -43,7 +45,7 @@ def python_hits(src: Path = ROOT / "src" / "odd_claude") -> list[str]:
         docs = _docstring_nodes(tree)
         for n in ast.walk(tree):
             if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
-                hits += [f"{rel}:{n.lineno}: {m.group(0)}" for m in NODE_TEXT.finditer(n.value)]
+                hits += [f"{rel}:{n.lineno}: {m.group(0)}" for m in NODE_TEXT.finditer(n.value) if (rel, m.group(0)) not in LITERAL_ALLOW]
     return hits
 
 

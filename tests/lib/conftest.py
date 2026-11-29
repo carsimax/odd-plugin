@@ -1,5 +1,4 @@
-"""Shared helpers for the lib tests (owned by the core-lib T1 unit; other lib test files may import re
-import them)."""
+"""Shared helpers for the lib tests (owned by the core-lib T1 unit; other lib test files may import them)."""
 import json
 import os
 import re
@@ -22,14 +21,22 @@ def norm_prog(text: str) -> str:
 
 
 def norm_prog_json(value):
-    """`norm_prog` over every string of a decoded JSON value (v9 results compared with Python's)."""
-    if isinstance(value, str):
-        return norm_prog(value)
-    if isinstance(value, list):
-        return [norm_prog_json(v) for v in value]
-    if isinstance(value, dict):
-        return {k: norm_prog_json(v) for k, v in value.items()}
-    return value
+    """`norm_prog` over every string of a decoded JSON value (v9 results compared with Python's). Iterative: v9 results can nest thousands deep."""
+    root = [None]
+    stack = [(value, root, 0)]
+    while stack:
+        v, parent, key = stack.pop()
+        if isinstance(v, str):
+            parent[key] = norm_prog(v)
+        elif isinstance(v, list):
+            parent[key] = new = [None] * len(v)
+            stack.extend((x, new, i) for i, x in enumerate(v))
+        elif isinstance(v, dict):
+            parent[key] = new = dict.fromkeys(v)
+            stack.extend((x, new, k) for k, x in v.items())
+        else:
+            parent[key] = v
+    return root[0]
 
 
 FIXTURES = ROOT / "test-fixtures" / "contracts"
