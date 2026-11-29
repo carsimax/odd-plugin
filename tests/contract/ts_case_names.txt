@@ -1,0 +1,88 @@
+clean tree passes
+prefix identifier fails
+upper-case prefix identifier fails
+tracking-word marker fails
+attributed notice is allowed
+plugin-namespaced agent or skill reference fails in shipped content
+plugin-namespaced MCP tool name fails in shipped content
+global names pass, an attributed reference is allowed, and runtime dirs are not scoped
+a forbidden pattern in a workflows/ file is reported
+6 clients START the same low-risk candidate at once: one lineage, one acknowledgement works, the rest are replays
+6 clients answer the same consent at once: exactly one lineage for the candidate
+6 clients acknowledge the same approval with the same token at once: exactly one burn, one receipt, typed refusals for the rest
+START and acknowledge race on one low-risk candidate: a loser of the START never invalidates the winner's burn
+the real lifecycle yields every family of envelope
+consent: every envelope the server emitted validates against the vendored schema with the documented patches
+start: every envelope the server emitted validates against the vendored schema with the documented patches
+status: every envelope the server emitted validates against the vendored schema with the documented patches
+consent: each documented patch is still needed (without it a real envelope fails), so the patches stay minimal
+start: each documented patch is still needed (without it a real envelope fails), so the patches stay minimal
+status: each documented patch is still needed (without it a real envelope fails), so the patches stay minimal
+negative controls: corrupting a real envelope is caught by the schema (the validators bite)
+negative controls: the own-shape checks (acknowledged envelope, receipt hash) bite
+the vendored schemas used here are the byte-exact upstream files (patches live in the test, never in the fixtures)
+kill -9 mid-START at every fs call: the authority stays readable, the restart converges on exactly one lineage
+kill -9 mid-sweep at every fs call of START: no live lineage is lost, abandoned dirs are only ever removed whole or left as they were, the restart completes
+kill -9 mid-capture at every fs call: no burn, no receipt, the restart reaches approval (or an explicit lost-token stop) and never consumes twice
+kill -9 mid-acknowledge at every fs call: receipt first, burn second; a retry with the same token completes; never two burns
+kill -9 BETWEEN the receipt write and the burn: the receipt is inert (not consumed, the delivery hook never denies), the same-token retry completes
+the receipt check is what makes `consumed`: a burned lineage whose receipt was removed or altered is never consumed (the delivery hook never denies)
+ODD_IMPL=py
+the resolver resolves the ported entries and names the missing one otherwise (py), and resolves every entry for ts
+py: a ported entry is the repo venv interpreter running its module, and the kill preload stays a review-server option
+no file under src/contract imports a path outside src/contract other than node:*
+low risk (0 lenses): approved at once, acknowledged once, consumed; no reviewer ever runs
+medium risk (1 lens): consent, capture of the single slot, acknowledge; the notice does not need it
+high risk (4 lenses): group capture; the notice shows until the review is acknowledged, then not; a new commit is a new candidate
+correction: a severe finding asks for a fix; the validator approves the CORRECTED identity; the original is never consumed
+decline: the explicit decline of that exact candidate silences the notice; the next candidate asks again
+consent is the human's: relaying twice, a wrong binding or a moved candidate never grants anything
+coverage: every tool of the server and every envelope family was exercised and conformed
+S21: a failing action prints to stderr and exits non-zero (relative --data-dir)
+S21 preserve: a successful coordinator status still exits 0 with the same output
+S22: setup without --settings reads <CLAUDE_CONFIG_DIR>/settings.json
+S23: status lists hook events from <CLAUDE_CONFIG_DIR>/settings.json running dist/hooks/run.js
+the 9 persisted formats each have a fixture directory with a captured file
+Session state: the captured envelope is read back by the status CLI
+Plugin-wide state: delegation.json and review-mode.json are read back by their CLIs
+Agent status, Scratch and Logs: a fresh sandbox run reproduces the fixtures
+Output schemas: stats, retro and tasks-lint outputs reproduce the fixtures
+Review store: the captured lineage is read by the review server without a store error and stays byte-identical
+Installer: the captured manifest.json and settings-state.json are read by uninstall --dry-run; a wrong version is rejected
+Data dir env: every row of the table resolves to its data dir
+CLI: PostToolUse fixture exits 0 with advisory-only JSON; hooks.json registers it with a short timeout
+F2: a FIFO transcript_path is ignored without hanging
+F1: 10 parallel PostToolUse processes count exactly and notify exactly once
+F1 stress: 10 parallel spawns x 20 rounds always give 1 notice, lookups + logged lock timeouts == 10 and no leftover lock/marker files
+release-payload: tarball has the versioned top dir with only PAYLOAD_ITEMS and checksums verify
+release-payload: deterministic output
+release-payload: --bundle is required, writing nothing
+release-payload: fails when dist/ has an untracked new file
+release-payload: --bundle without a value is rejected, writing nothing
+release-payload: a failing build stops the release, writing nothing
+release-payload: fails when the build leaves dist/ different from what is committed
+release-payload: rejects a missing or unsafe version, writing nothing
+bump-version: updates package.json, plugin.json and marketplace.json preserving format
+bump-version: tolerates missing plugin.json and marketplace.json
+bump-version: rejects bad semver and downgrades, leaving files untouched; --allow-downgrade permits
+py release-payload: writes the wheel, the versioned payload tarball (only PAYLOAD_ITEMS plus VERSION) and verifying checksums
+py release-payload: deterministic output
+py release-payload: a missing --bundle, a --bundle without a value, a missing or unsafe version and a failing build write nothing
+py bump-version: updates pyproject.toml preserving format; rejects bad semver and downgrades untouched; --allow-downgrade permits
+retro CLI as a script: prints the digest and exits 0 on bad input
+the compiled server speaks MCP over stdio: only protocol on stdout, nothing on stderr, exits when stdin closes
+m2: a large reply is complete when stdin closes right after the request
+the server entry exits cleanly on SIGTERM
+CLI: SessionStart fixture records session start in state and emits context
+CLI: unknown event and missing data dir env exit 0 (the home default is used)
+setup rejects --statusline on as an unknown argument: exit 2, error on stderr, nothing on stdout
+setup rejects the removed statusline flags without touching settings (S3)
+SubagentStart/Stop still feed stats through the hook runner (S2, S4)
+status line shows model, effort, ctx and the odd version segment
+status line omits the odd segment silently when package.json is missing
+status line reads the autocompact marker from CLAUDE_CONFIG_DIR/settings.json and prints English day names
+status line keeps the missing-jq fallback
+10 concurrent Stop processes for one session and candidate: exactly one block, every exit 0
+T6 fast path: with the global switch unset or off a due high-risk candidate stays silent and the Stop hook starts zero git processes
+the plugin tree passes the naming check (the vendored corpus is outside it)
+SOURCES.md records upstream commits, paths, and MIT attribution
