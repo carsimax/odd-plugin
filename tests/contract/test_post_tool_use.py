@@ -16,6 +16,13 @@ def tmp() -> str:
     return tempfile.mkdtemp(prefix="odd-post-")
 
 
+def tmp_full() -> str:
+    """A data dir with coordinator mode ON stored: the exploration notice is gated on it (organic is the default)."""
+    d = tmp()
+    assert run("coordinator", ["--action", "on", "--data-dir", d]).returncode == 0
+    return d
+
+
 def exploration(d: str, sid: str) -> dict:
     """Session state file `<dir>/sessions/<id>.json` is `{ version, data }`; returns `data.exploration`."""
     return json.loads(Path(d, "sessions", f"{sid}.json").read_text())["data"]["exploration"]
@@ -23,7 +30,7 @@ def exploration(d: str, sid: str) -> dict:
 
 def test_cli_post_tool_use_exits_0_with_advisory_only_json_and_hooks_json_registers_it():
     """CLI: PostToolUse fixture exits 0 with advisory-only JSON; hooks.json registers it with a short timeout"""
-    d = tmp()
+    d = tmp_full()
     try:
         last = ""
         for _ in range(4):
@@ -69,7 +76,7 @@ def run_one(d: str, sid: str) -> str:
 
 def test_f1_ten_parallel_post_tool_use_count_exactly_and_notify_once():
     """F1: 10 parallel PostToolUse processes count exactly and notify exactly once"""
-    d = tmp()
+    d = tmp_full()
     try:
         with ThreadPoolExecutor(10) as ex:
             outs = list(ex.map(lambda _: run_one(d, "par"), range(10)))
@@ -81,7 +88,7 @@ def test_f1_ten_parallel_post_tool_use_count_exactly_and_notify_once():
 
 def test_f1_stress_ten_parallel_spawns_times_twenty_rounds():
     """F1 stress: 10 parallel spawns x 20 rounds always give 1 notice, lookups + logged lock timeouts == 10 and no leftover lock/marker files"""
-    d = tmp()
+    d = tmp_full()
     try:
         # The session-state lock waits ~1s and then fails open BY DESIGN (the hook logs "session state lock timeout"
         # and skips the increment). Under heavy CPU load a holder can be descheduled past that bound, so a round may

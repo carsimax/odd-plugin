@@ -31,6 +31,13 @@ from .store import (
 # ---- crash driver ----
 
 
+def allow_push(w: World) -> None:
+    """The delivery gate without the S6b ask: a global guardrails config (HOME is the world dir) that allows `git push`."""
+    d = os.path.join(w.dir, ".odd-claude")
+    os.makedirs(d, exist_ok=True)
+    Path(d, "runtime-guardrails.json").write_text(json.dumps({"guardedCommands": {"gitPush": "allow"}}))
+
+
 def assert_never_denies(stdout: str, why: str) -> None:
     """The delivery hook never denies: whatever the review state, the output has no permission decision (a notice at most)."""
     assert not re.search(r'permission|"decision"', stdout, re.I), why
@@ -429,6 +436,8 @@ def test_kill_between_receipt_write_and_burn():
         assert is_target_consumed(crashed.w.common_dir, target) == "not_consumed"
         set_review_mode("enable", crashed.w)
 
+        allow_push(crashed.w)
+
         def push():
             return run_hook("PreToolUse", {"session_id": "s", "cwd": crashed.w.repo, "tool_name": "Bash", "tool_input": {"command": "git push"}}, crashed.w)
 
@@ -457,6 +466,8 @@ def test_receipt_check_is_what_makes_consumed():
     d = copy_world(w)
     try:
         set_review_mode("enable", d)
+
+        allow_push(d)
 
         def push():
             return run_hook("PreToolUse", {"session_id": "s", "cwd": d.repo, "tool_name": "Bash", "tool_input": {"command": "git push"}}, d)

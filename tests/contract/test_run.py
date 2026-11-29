@@ -21,7 +21,7 @@ def test_cli_session_start_records_state_and_emits_context():
         assert r.returncode == 0
         out = json.loads(r.stdout)
         assert out["hookSpecificOutput"]["hookEventName"] == "SessionStart"
-        assert re.search(r"Coordinator mode: ON", out["hookSpecificOutput"]["additionalContext"])
+        assert re.search(r"Coordinator mode: OFF", out["hookSpecificOutput"]["additionalContext"])
         # the session state file: { version, data }
         state = json.loads(Path(d, "sessions", "sess-1.json").read_text())["data"]
         assert isinstance(state["startedAt"], str)
@@ -41,7 +41,7 @@ def test_cli_unknown_event_and_missing_data_dir_env_exit_0():
         assert a.stdout == ""
         b = run("hook-runner", ["SessionStart"], input='{"session_id":"x"}', env=env)
         assert b.returncode == 0
-        assert re.search(r"Coordinator mode: ON", json.loads(b.stdout)["hookSpecificOutput"]["additionalContext"])
+        assert re.search(r"Coordinator mode: OFF", json.loads(b.stdout)["hookSpecificOutput"]["additionalContext"])
         assert os.path.exists(os.path.join(home, "data")), "state went to ODD_CLAUDE_HOME/data"
     finally:
         shutil.rmtree(home, ignore_errors=True)
