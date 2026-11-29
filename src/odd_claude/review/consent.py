@@ -67,7 +67,7 @@ _TEXT = {
         "declinedLabel": "Skip this time",
         "declinedEffect": "Skips only this change; no review record is created, and future reviews stay enabled.",
         "sessionLabel": "Review this change and allow reviews for this session",
-        "sessionEffect": "Reviews this change and starts later reviews of this Git repository in this Claude session without asking again, with no limit, until the session ends or the review mode changes; reviewer costs are still shown before they run, and delivery needs separate approval.",
+        "sessionEffect": "Reviews this change and starts later reviews of this Git repository in this Claude session without asking again, with no limit, until the session ends or review_session_permission revokes it; reviewer costs are still shown before they run, and delivery needs separate approval.",
         "offPath": lambda c: f"To turn reviews off for good, run '{c}'.",
     },
     "es": {
@@ -79,7 +79,7 @@ _TEXT = {
         "declinedLabel": "Omitir esta vez",
         "declinedEffect": "Omite solo este cambio; no se crea ningún registro de revisión y las revisiones futuras siguen activas.",
         "sessionLabel": "Revisar este cambio y permitir revisiones en esta sesión",
-        "sessionEffect": "Revisa este cambio e inicia las revisiones posteriores de este repositorio Git en esta sesión de Claude sin volver a preguntar, sin límite, hasta que termine la sesión o cambie el modo de revisión; el costo de los revisores se sigue mostrando antes de ejecutarlos, y la entrega necesita aprobación aparte.",
+        "sessionEffect": "Revisa este cambio e inicia las revisiones posteriores de este repositorio Git en esta sesión de Claude sin volver a preguntar, sin límite, hasta que termine la sesión o review_session_permission la revoque; el costo de los revisores se sigue mostrando antes de ejecutarlos, y la entrega necesita aprobación aparte.",
         "offPath": lambda c: f"Para desactivar las revisiones de forma permanente, ejecuta '{c}'.",
     },
 }

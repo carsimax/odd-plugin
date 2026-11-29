@@ -66,6 +66,7 @@ def test_rdd_on_and_a_high_risk_candidate_is_due_one_block_once_per_session_and_
     assert 'session option of that question ("granted_session")' in reason
     assert "never runs review start itself" in reason
     assert "once per session and candidate" in reason
+    assert "until the RDD mode changes" not in reason and "review_session_permission" in reason
     assert pair(fx.stop()) == SILENT  # same session, same candidate
     assert json.loads(fx.stop("s2").stdout)["decision"] == "block"  # another session reminds again
     (fx.repo / "package.json").write_text('{"name":"x","dependencies":{"left-pad":"2.0.0"}}\n')

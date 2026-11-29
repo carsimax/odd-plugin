@@ -25,6 +25,7 @@ from typing import Any, Callable
 from ..lib.js import js_double, js_json_loads, js_keys, js_stringify, js_trim, utf16_head
 from ..review.ack import AckRefusedError, acknowledge_approved
 from ..review.capture import complete_review
+from ..review.session_permission import repository_identity
 from ..review.consent import REVIEW_CONTRACT, REVIEW_TOOL_NAMES, consent_binding
 from ..review.contract import decode_binding, encode_ack_envelope, encode_capture_envelope, encode_start_envelope
 from ..review.lock import StoreLockContended, StoreLockError
@@ -428,8 +429,9 @@ def _review_answer_consent(a: Args, ctx: ToolContext) -> ToolResult:
     answer = _str(a, "consent")
     epoch = ctx.permission.epoch()  # read before the answer is recorded: a revoke that lands meanwhile wins
     out = _guarded_start(a, ctx, "granted" if answer == "granted_session" else answer, _str(a, "target_identity"))
-    if answer == "granted_session" and out.get("isError") is not True:
-        ctx.permission.grant(_cwd_of(a, ctx), epoch)
+    if answer == "granted_session" and out.get("isError") is not True and not ctx.permission.grant(_cwd_of(a, ctx), epoch):
+        body = js_json_loads(out["content"][0]["text"])
+        return ok({**body, "notice": "Review session permission was not stored because the session or repository changed while the review was starting. Later candidates will ask again."})
     return out
 
 
@@ -439,6 +441,7 @@ def _review_session_permission(a: Args, ctx: ToolContext) -> ToolResult:
         if _str(a, "action") == "revoke":
             revoked = ctx.permission.revoke(cwd)
             return ok({"granted": False, "message": "Review permission revoked for this Git repository in this Claude session. Review mode and authority were not changed." if revoked else "No review permission is active for this Git repository in this Claude session. Review mode and authority were not changed."})
+        repository_identity(cwd)  # raises outside a Git worktree: `has` alone would swallow it
         granted = ctx.permission.has(cwd)
     except Exception:  # noqa: BLE001 - no repository, no permission
         return ok({"granted": False, "message": "Review session permission is unavailable: it requires a canonical Git worktree."})

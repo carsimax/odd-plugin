@@ -207,3 +207,22 @@ def test_no_payload_file_asks_to_log_a_standing_review_consent():
 def test_no_payload_file_names_fields_the_forecast_does_not_have():
     root = Path(__file__).resolve().parents[2] / "payload"
     assert [str(p) for p in root.rglob("*.md") if "cost_forecast" in p.read_text()] == []
+
+
+def test_status_outside_a_git_repository_says_it_is_unavailable(make_fx, tmp_path):
+    call = make_server(make_fx(), "medium")
+    assert status(call, "status", {"cwd": str(tmp_path)}) == {"granted": False, "message": "Review session permission is unavailable: it requires a canonical Git worktree."}
+
+
+def test_a_grant_lost_to_a_revoke_returns_a_notice_and_a_stored_grant_returns_none(make_fx):
+    f = make_fx()
+    call = make_server(f, "medium")
+    env = good(call("review_start"))
+    perm: SessionPermission = call.server.permission
+    original = perm.grant
+    perm.grant = lambda cwd, expected_epoch=None: (perm.revoke(cwd), original(cwd, expected_epoch))[1]
+    out = good(call("review_answer_consent", choice_args(env, "granted_session")))
+    assert out["action"] == "created"
+    assert out["notice"] == "Review session permission was not stored because the session or repository changed while the review was starting. Later candidates will ask again."
+    f2 = make_fx()
+    assert "notice" not in grant_session(make_server(f2, "medium"))
