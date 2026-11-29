@@ -26,7 +26,7 @@ def fail(msg: str) -> None:
 
 def opt(args: list[str], name: str) -> str | None:
     i = args.index(name) if name in args else -1
-    return args[i + 1] if 0 <= i < len(args) - 1 else None
+    return args[i + 1] if 0 <= i < len(args) - 1 and not args[i + 1].startswith("--") else None  # a following flag is not a value
 
 
 def payload_files(version: str) -> dict[str, tuple[bytes, int]]:

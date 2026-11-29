@@ -84,6 +84,14 @@ def test_bundle_is_required_and_needs_a_value_writing_nothing(lay, args):
     assert sorted(os.listdir(base)) == ["fakebin", "repo"]
 
 
+def test_bundle_followed_by_another_flag_is_rejected_writing_nothing(lay):
+    root, fb, base = lay
+    r = run_script(root, "release_payload.py", ["--bundle", "--version", V], fb, FAKE_WHEEL_VERSION=V)
+    assert r.returncode == 1 and r.stdout == ""
+    assert r.stderr == "release-payload: --bundle <path> is required\n"
+    assert sorted(os.listdir(base)) == ["fakebin", "repo"] and not (base / "repo" / "--version").exists()
+
+
 def test_missing_or_invalid_version_is_rejected_writing_nothing(lay):
     root, fb, base = lay
     out = base / "out"
