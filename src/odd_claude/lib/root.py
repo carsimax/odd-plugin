@@ -1,7 +1,7 @@
 """Root of the odd-claude payload (the dir holding agents/, rules/, hooks/ ...), port of v9 lib/root.ts.
 Resolution: `CLAUDE_PLUGIN_ROOT` when set and non-empty, else the module location: the Python module `<repo>/src/odd_claude/lib/root.py`
 maps to `<repo>/payload` in a source checkout;
-an installed v10 venv `<version>/venv` resolves to `<version>` (see module_root).
+an installed v10 venv `<version>/venv` resolves to `<version>`, or to `<home>/current` when that symlink points at it (see module_root).
 """
 import os
 import sys
@@ -18,7 +18,12 @@ def module_root(file: str | Path | None = None, prefix: str | Path | None = None
         return str(computed)
     venv = Path(sys.prefix if prefix is None else prefix).resolve()
     if venv.name == "venv" and (venv.parent / "agents").is_dir() and (venv.parent / "hooks" / "hooks.json").is_file():
-        return str(venv.parent)
+        d = venv.parent
+        current = d.parent.parent / "current"
+        # the stable `current` path survives an update that prunes this version dir
+        if d.parent.name == "versions" and current.is_symlink() and current.resolve() == d:
+            return str(current)
+        return str(d)
     return str(computed)
 
 

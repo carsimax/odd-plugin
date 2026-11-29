@@ -56,9 +56,24 @@ def test_venv_without_payload_items_falls_back(tmp_path):
     assert module_root(file=fake_file, prefix=tmp_path / "venv") == str(fake_file.resolve().parents[3] / "payload")
 
 
-def test_installed_venv_through_current_symlink_resolves_version_dir(tmp_path):
-    v = tmp_path / "versions" / "10.0.0"
-    (v / "agents").mkdir(parents=True); (v / "hooks").mkdir(); (v / "hooks" / "hooks.json").write_text("{}")
-    (v / "venv").mkdir(); (tmp_path / "current").symlink_to(v)
-    f = v / "venv/lib/python3.14/site-packages/odd_claude/lib/root.py"
-    assert module_root(file=f, prefix=tmp_path / "current" / "venv") == str(v.resolve())
+def _fake_file(v):
+    return v / "venv/lib/python3.14/site-packages/odd_claude/lib/root.py"
+
+
+def test_installed_venv_through_current_symlink_returns_the_current_path(tmp_path):
+    v = _installed(tmp_path)
+    (tmp_path / "current").symlink_to(v)
+    assert module_root(file=_fake_file(v), prefix=tmp_path / "current" / "venv") == str(tmp_path / "current")
+    assert module_root(file=_fake_file(v), prefix=v / "venv") == str(tmp_path / "current")
+
+
+def test_current_pointing_at_another_version_returns_the_version_dir(tmp_path):
+    v = _installed(tmp_path)
+    (tmp_path / "versions" / "10.0.1").mkdir()
+    (tmp_path / "current").symlink_to(tmp_path / "versions" / "10.0.1")
+    assert module_root(file=_fake_file(v), prefix=v / "venv") == str(v)
+
+
+def test_no_current_returns_the_version_dir(tmp_path):
+    v = _installed(tmp_path)
+    assert module_root(file=_fake_file(v), prefix=v / "venv") == str(v)
