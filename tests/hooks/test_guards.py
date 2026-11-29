@@ -68,7 +68,7 @@ def test_autonomous_env_switch_allows_push_and_blocks_publish(tmp_path, env):
     assert decision(tmp_path, {**env, "ODD_CLAUDE_AUTONOMOUS_MODE": "true"}, "Bash", {"command": "git push origin main"})[0] == "ask"
 
 
-def test_project_config_wins_over_global_and_invalid_json_fails_safe(tmp_path, env):
+def test_project_config_can_only_tighten_global_and_invalid_json_fails_safe(tmp_path, env):
     g = tmp_path / "odd"
     g.mkdir()
     (g / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": True, "guardedCommands": {"gitPush": "allow"}}))
@@ -76,6 +76,11 @@ def test_project_config_wins_over_global_and_invalid_json_fails_safe(tmp_path, e
     p = tmp_path / "proj" / ".odd-claude"
     p.mkdir(parents=True)
     (p / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": True, "guardedCommands": {"gitPush": "block"}}))
+    assert decision(tmp_path, env, "Bash", {"command": "git push"}) == ("deny", DENY)
+    (p / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": True, "guardedCommands": {"gitPush": "confirm"}}))
+    assert decision(tmp_path, env, "Bash", {"command": "git push"})[0] == "ask"
+    (g / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": True, "guardedCommands": {"gitPush": "block"}}))
+    (p / "runtime-guardrails.json").write_text(json.dumps({"autonomousMode": True, "guardedCommands": {"gitPush": "allow"}}))
     assert decision(tmp_path, env, "Bash", {"command": "git push"}) == ("deny", DENY)
     (p / "runtime-guardrails.json").write_text("{ nope")
     assert decision(tmp_path, env, "Bash", {"command": "git push"})[0] == "ask"

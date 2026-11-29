@@ -268,7 +268,7 @@ Upgrade notes:
 Since the upstream parity phase a PreToolUse hook enforces the upstream guards:
 
 - **Blocked, not configurable:** hard-destructive commands (`rm -rf` on `/`, `~`, `$HOME`, `..` or `.`, `git reset --hard`, `git clean -f -d`, forced pushes, `chmod -R 777`, `chown -R`), including inside `sh -c`, `eval`, `find -exec`, `$(...)` and SQL clients.
-- **Ask first:** `git push`, rebase, force branch delete, publish (`npm publish`) and data-loss commands (recursive `rm`, `find -delete`, `DROP`, `TRUNCATE`, `DELETE` without `WHERE`). Configure it with `runtime-guardrails.json` (`guardedCommands`, `autonomousMode`; global plus project, the project wins, invalid JSON fails safe, only a literal `true` counts) or the env var `ODD_CLAUDE_AUTONOMOUS_MODE=1`.
+- **Ask first:** `git push`, rebase, force branch delete, publish (`npm publish`) and data-loss commands (recursive `rm`, `find -delete`, `DROP`, `TRUNCATE`, `DELETE` without `WHERE`). Configure it with `runtime-guardrails.json` (`guardedCommands`, `autonomousMode`; global plus project, the project config can only tighten (stricter of `allow` < `confirm` < `block`, and it can never turn autonomous mode on; a project file without `autonomousMode: true` turns the global autonomy off), invalid JSON fails safe, only a literal `true` counts) or the env var `ODD_CLAUDE_AUTONOMOUS_MODE=1`.
 - **Blocked paths:** sensitive paths on Read, Write, Edit, Grep, Glob and Bash command words.
 - The intentional differences from upstream are listed in `docs/contracts/upstream-parity.md`.
 

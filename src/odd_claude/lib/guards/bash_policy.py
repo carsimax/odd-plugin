@@ -88,7 +88,7 @@ def odd_home_of(env: Mapping[str, str | None]) -> str:
 
 
 def load_runtime_guardrails_config(cwd: str | None, env: Mapping[str, str | None] | None = None) -> Config:
-    """Env switch, then global `<oddHome>/runtime-guardrails.json`, then project `<cwd>/.odd-claude/runtime-guardrails.json` (project wins).
+    """Env switch, then global `<oddHome>/runtime-guardrails.json`, then project `<cwd>/.odd-claude/runtime-guardrails.json` (project can only tighten).
     Any read or parse error anywhere fails safe: autonomous mode off, no configured actions."""
     env = os.environ if env is None else env
     try:
@@ -105,7 +105,18 @@ def load_runtime_guardrails_config(cwd: str | None, env: Mapping[str, str | None
                 parsed = _parse_config_file(f.read())
             if parsed is None:
                 return Config()
-            merged = parsed if i == 0 else Config(parsed.autonomous_mode, {**merged.guarded_commands, **parsed.guarded_commands})
+            if i == 0:
+                merged = parsed
+                continue
+            # Deviation from upstream (gentle-ai.ts:2290): a cloned repository's config may only tighten, never relax the user's guards.
+            auto = merged.autonomous_mode and parsed.autonomous_mode
+            rank = GUARD_ACTIONS.index
+            actions = {}
+            for key in {*merged.guarded_commands, *parsed.guarded_commands}:
+                mine = merged.guarded_commands.get(key) or (AUTONOMOUS_DEFAULT_ACTIONS[key] if auto else CONFIRM)
+                theirs = parsed.guarded_commands.get(key)
+                actions[key] = max(mine, theirs, key=rank) if theirs else mine
+            merged = Config(auto, actions)
         return merged
     except Exception:  # noqa: BLE001
         return Config()
