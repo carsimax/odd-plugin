@@ -7,7 +7,7 @@ odd-claude ports the ODD harness to Claude Code. It installs globally (`~/.claud
 Requirements: `uv`, Python >= 3.14, `gh` authenticated (the repository is private), `jq` (status line). No Node.
 
 ```
-gh api repos/carsimax/odd-plugin/contents/scripts/install-v10.sh -H "Accept: application/vnd.github.raw" | sh
+gh api repos/carsimax/odd-plugin/contents/scripts/install.sh -H "Accept: application/vnd.github.raw" | sh
 ```
 
 Pin a release: `... | sh -s -- --version <v>`. From a checkout:

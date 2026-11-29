@@ -4,8 +4,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LITERAL = re.compile(r"""plugins(?:/|["'] */ *["']|["'] *, *["'])odd-claude""")
-#: Exact files that may name the retired path: this test, the v9 e2e script (S6 removes it), and the base-commit capture of the TS contract case names (history data).
-ALLOW = {"tests/conformance/test_no_plugins_path.py", "tests/contract/ts_case_names.txt", "scripts/tests/installer-e2e.sh"}  # the .sh is the v9 e2e script, T5 ports or deletes it
+#: Exact files that may name the retired path: this test and the base-commit capture of the TS contract case names (history data).
+ALLOW = {"tests/conformance/test_no_plugins_path.py", "tests/contract/ts_case_names.txt"}
 SKIP_DIRS = {"__pycache__", "bench", "fixtures"}  # tests/bench belongs to the bench port; fixtures hold recorded data
 
 

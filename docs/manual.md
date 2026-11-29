@@ -8,8 +8,8 @@ Breaking for the installer, not for your data:
 
 - odd-claude is now a Python implementation (uv, Python >= 3.14); the install needs no Node. The Textual TUI replaces the Node one.
 - On-disk formats are the same as v9: `~/.claude` files, the manifest, settings state, backups and the data dir are read as before.
-- Install layout: each version lives in `~/.odd-claude/versions/<v>/` with its own uv venv, `current` points at it. `scripts/install-v10.sh` also writes the launcher `~/.local/bin/odd-claude`; an install from a checkout (`uv run odd-claude install --source .`) does not. Install with `scripts/install-v10.sh`.
-- Rolling back to v9 is supported (`odd-claude rollback`, or reinstall v9 with `scripts/install.sh`).
+- Install layout: each version lives in `~/.odd-claude/versions/<v>/` with its own uv venv, `current` points at it. `scripts/install.sh` also writes the launcher `~/.local/bin/odd-claude`; an install from a checkout (`uv run odd-claude install --source .`) does not. Install with `scripts/install.sh`.
+- Rolling back to v9 is supported (`odd-claude rollback`).
 
 ## What's new in 9.2.0
 
@@ -440,10 +440,10 @@ Claude Code removes `AskUserQuestion` from every subagent (verified on 2.1.327).
 
 ## Install
 
-One line (needs `uv` and `gh`; v9 keeps `scripts/install.sh`):
+One line (needs `uv` and `gh`):
 
 ```
-gh api repos/carsimax/odd-plugin/contents/scripts/install-v10.sh -H "Accept: application/vnd.github.raw" | sh
+gh api repos/carsimax/odd-plugin/contents/scripts/install.sh -H "Accept: application/vnd.github.raw" | sh
 ```
 
 Pin a release with `| sh -s -- --version <v>`; `--repo <owner/name>` and `--no-run` (install only, skip `odd-claude install --yes`) are also accepted, and arguments after `--` go to `odd-claude` instead of `install --yes`. The script downloads the wheel and payload, verifies their checksums, builds a uv venv under `~/.odd-claude/versions/<v>/` and writes the launcher `~/.local/bin/odd-claude`.
@@ -622,7 +622,7 @@ uv sync
 uv run pytest        # the Python suite: unit, conformance, installer and release tests
 ```
 
-The legacy TypeScript suites under `plugins/odd-claude` (unit and contract) are kept until Phase 8.5 of `docs/roadmap-v10-python.md`; the contract suite also runs against the Python implementation with `ODD_IMPL=py`.
+The contract suite lives in `tests/contract/` (mapping in `docs/contracts/test-mapping.md`).
 
 ### Releasing (manual)
 

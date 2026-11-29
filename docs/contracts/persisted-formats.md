@@ -1,16 +1,8 @@
 # Persisted formats (frozen contracts)
 
-Phase 1 of `docs/roadmap-v10-python.md`: every format below is a contract the Python port must read (and, where it writes, reproduce). Fixtures were captured from the TypeScript v9 implementation by `test-fixtures/contracts/capture.mjs` and are asserted by `plugins/odd-claude/src/contract/persisted-formats.spec.ts` (part of `npm run test:contract`).
+Phase 1 of `docs/roadmap-v10-python.md`: every format below is a contract the Python implementation must read (and, where it writes, reproduce). The fixtures under `test-fixtures/contracts/` were captured once from the TypeScript v9 implementation and are now frozen data, asserted by `tests/contract/test_persisted_formats.py`. The JS recorder was retired with the TS code, so they are not regenerated.
 
-Capture command (from `plugins/odd-claude`; needs the build first, and writes only to `test-fixtures/contracts/`):
-
-```
-npm run build && npm run build:test && node ../../test-fixtures/contracts/capture.mjs
-```
-
-The script runs the resolver's entries (`impl.testkit.js`: hook runner, `coordinator`, `review-mode`, `status`, `stats`, `retro`, `tasks`, `installer`, the review server through the harness testkits) in a `mktemp -d` sandbox with its own `HOME`, data dir and git repos, with a fake `claude` first on `PATH`; the real `~/.claude`, `~/.odd-claude` and data dir are never touched, and it imports no product module. Normalization, everywhere except Review store: the sandbox path becomes `<SANDBOX>` and every ISO-8601 UTC timestamp becomes `<TIMESTAMP>`. A spec plants a fixture by substituting `<SANDBOX>` with its own sandbox and `<TIMESTAMP>` with a fixed instant. Session id is the fixed `sess-contract-0001` (not normalized).
-
-In every section `<dataDir>` is the resolved data dir (see Data dir env). File names use `safeSegment(id)`: every character outside `[A-Za-z0-9_-]` becomes `_`, truncated to 128 characters, empty becomes `_`.
+Capture sandbox (historical): a `mktemp -d` sandbox with its own `HOME`, data dir and git repos, with a fake `claude` first on `PATH`; the real `~/.claude`, `~/.odd-claude` and data dir were never touched. Normalization, everywhere except Review store: the sandbox path becomes `<SANDBOX>` and every ISO-8601 UTC timestamp becomes `<TIMESTAMP>`. A test plants a fixture by substituting `<SANDBOX>` with its own sandbox and `<TIMESTAMP>` with a fixed instant. Session id is the fixed `sess-contract-0001` (not normalized).
 
 ## Session state
 
@@ -68,7 +60,7 @@ In every section `<dataDir>` is the resolved data dir (see Data dir env). File n
 - Path: `<oddHome>/manifest.json` and `<oddHome>/settings-state.json`, `<oddHome>/backups/`; `<oddHome>` is `$ODD_CLAUDE_HOME` or `~/.odd-claude`. Files are written atomically; `manifest.json` mode 0644, `settings-state.json` mode 0600, `backups/` mode 0700. Backups are `backups/settings.<YYYYMMDDTHHMMSSmmmZ>.json` copies of the Claude `settings.json` (and per-timestamp directories for managed files). The installer lock is `<oddHome>/.lock`.
 - Schema `manifest.json`: `{"version": 1, "oddVersion", "installedAt", "files": {<path relative to the Claude dir>: <sha256 hex>}, "blocks": {<CLAUDE.md block id>: <sha256 hex>}, "models": {"profile", "roles": {<agent>: <model>}}}`. `blocks` is optional (absent in manifests from before managed blocks). An unreadable or wrong-version manifest is an error, never guessed. `settings-state.json`: `{"version": 1, "settings": {<JSON-path key>: {"path": [...], "previous": {"present": bool, "value"?}, "written": <value>}}, "extras": {...}}`; other modules add top-level keys (for example the 6 h `update` cache and MCP records) and every writer must preserve the rest.
 - Fixtures: `installer/manifest.json`, `installer/settings-state.json` (`<SANDBOX>` in the status line command, `<TIMESTAMP>` for `installedAt`). Read through `installer uninstall --dry-run --json` (`ok: true`; a `version: 2` manifest gives `ok: false`, exit 1).
-- Capture: `installer install --source plugins/odd-claude --yes --no-deps --json` with the sandbox `HOME` and the fake `claude` on `PATH`.
+- Capture: `installer install --source <repo> --yes --no-deps --json` with the sandbox `HOME` and the fake `claude` on `PATH`.
 
 ## Data dir env
 
