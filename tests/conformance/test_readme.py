@@ -1,4 +1,5 @@
 """S7/S8: the READMEs describe v10 (heading, real subcommands, no node/npm instructions)."""
+import os
 import re
 import subprocess
 import sys
@@ -58,7 +59,14 @@ def test_readme_no_terminal_exit_code_matches_the_real_exit():
     claimed = re.search(r"without a subcommand it prints the usage and exits (\d)", section(PLUGIN_README.read_text(encoding="utf-8"), "Installer"))
     assert claimed
     r = subprocess.run([str(Path(sys.executable).parent / "odd-claude")], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=ROOT)
-    # Entry point: the console `odd-claude` (cli/main.py, exits 0 with the top-level usage on stdout), not the installer's own
-    # run() (installer/cli.py, exits 2 with "Usage: odd-claude" on stderr); the README's Installer section describes the console entry.
+    # Two entry points, two behaviours: the console `odd-claude` (cli/main.py) exits 0 with usage on stdout, which the README describes;
+    # the installer's own `python -m odd_claude.installer` (installer/cli.py) exits 2 with "Usage: odd-claude" on stderr (test below).
     assert r.returncode == int(claimed.group(1))
     assert r.stdout.startswith("usage: odd-claude <command> [args...]\ncommands: ")
+
+
+def test_installer_own_entry_no_terminal_exits_2_with_usage_on_stderr(tmp_path):
+    env = {**os.environ, "HOME": str(tmp_path), "CLAUDE_CONFIG_DIR": str(tmp_path / "claude"), "ODD_CLAUDE_HOME": str(tmp_path / "odd"), "ODD_CLAUDE_BIN_DIR": str(tmp_path / "bin")}
+    r = subprocess.run([sys.executable, "-m", "odd_claude.installer"], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=ROOT, env=env)
+    assert r.returncode == 2
+    assert r.stderr.startswith("Usage: odd-claude")
