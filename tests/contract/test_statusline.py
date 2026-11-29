@@ -68,7 +68,7 @@ def test_status_line_shows_model_effort_ctx_and_odd_version():
 
 @needs_jq
 def test_status_line_omits_odd_segment_when_version_is_missing():
-    """status line omits the odd segment silently when package.json is missing"""
+    """status line omits the odd segment silently when VERSION is missing"""
     f = Fixture()
     try:
         r = f.run()

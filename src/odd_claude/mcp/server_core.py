@@ -1,5 +1,5 @@
 """Shared stdio JSON-RPC plumbing for the plugin's MCP servers (port of v9 mcp/server-core.ts): error builder, newline-delimited line loop and the
-"run only as entry point" helper. No SDK (decision of spikes/py-02-mcp), no I/O besides the given streams.
+"run only as entry point" helper. No SDK (from the Phase 0 MCP spike, since removed), no I/O besides the given streams.
 
 Python port conventions: messages are plain dicts. The v9 loop dispatches each line synchronously and lets calls settle on their own; here
 `serve_lines(input, output, begin)` calls `begin(message)` in the reader thread, in line order, and `begin` returns either a response (or

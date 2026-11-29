@@ -448,6 +448,12 @@ gh api repos/carsimax/odd-plugin/contents/scripts/install.sh -H "Accept: applica
 
 Pin a release with `| sh -s -- --version <v>`; `--repo <owner/name>` and `--no-run` (install only, skip `odd-claude install --yes`) are also accepted, and arguments after `--` go to `odd-claude` instead of `install --yes`. The script downloads the wheel and payload, verifies their checksums, builds a uv venv under `~/.odd-claude/versions/<v>/` and writes the launcher `~/.local/bin/odd-claude`.
 
+For v9 (the Node release), install from the v9.2.0 tag instead:
+
+```
+gh api 'repos/carsimax/odd-plugin/contents/scripts/install.sh?ref=v9.2.0' -H "Accept: application/vnd.github.raw" | sh -s -- --version 9.2.0
+```
+
 From a checkout:
 
 ```

@@ -51,10 +51,9 @@ if br=$(git -C "$cwd" --no-optional-locks branch --show-current 2>/dev/null) && 
   out+=" \e[38;5;114m+${a:-0}${R}\e[38;5;203m -${d:-0}${R}"
 fi
 
-# odd-claude version, read next to the script (<root>/statusline/ -> <root>/VERSION, else <root>/package.json); omitted when unreadable
+# odd-claude version, read next to the script (<root>/statusline/ -> <root>/VERSION); omitted when unreadable
 here=$(dirname "$0")
 ver=$(head -n 1 "$here/../VERSION" 2>/dev/null | tr -d '[:space:]')
-[ -n "$ver" ] || ver=$(jq -r '.version // empty' "$here/../package.json" 2>/dev/null)
 [ -n "$ver" ] && out+="${SEP}${D}odd v${ver}${R}"
 
 printf '%b\n' "$out"

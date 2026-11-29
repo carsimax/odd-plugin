@@ -86,7 +86,10 @@ printf 'Downloading odd-claude %s from %s\n' "$TAG" "$REPO"
 gh release download "$TAG" --repo "$REPO" --dir "$TMP" --pattern "$WHEEL" --pattern "$PAYLOAD" --pattern checksums.txt \
   || die "download of $TAG failed"
 for f in "$WHEEL" "$PAYLOAD" checksums.txt; do
-  [ -f "$TMP/$f" ] || die "release $TAG has no $f"
+  [ -f "$TMP/$f" ] || {
+    [ "$f" = "$WHEEL" ] && die "release $TAG has no $f: it is not a v10 release. To install v9 run: gh api 'repos/$REPO/contents/scripts/install.sh?ref=v9.2.0' -H 'Accept: application/vnd.github.raw' | sh -s -- --version 9.2.0"
+    die "release $TAG has no $f"
+  }
 done
 
 sha256() {
