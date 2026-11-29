@@ -2,7 +2,7 @@
 // products through `entry`/`run` and never build a path to a product file themselves.
 //   ODD_IMPL=ts (default): the compiled TypeScript product (`dist/`, and `dist-test/mcp/review-server.js` for the server).
 //   ODD_IMPL=py: the Python product runs from the repo venv (`.venv/bin/python -m <module>`, the absolute-interpreter shape of the phase 0
-//   command-shape spike). Only the entries ported so far are in PY_ENTRIES (phase 3: review-mode, review-server; phase 4: hook-runner, stats, retro, tasks; phase 5: coordinator, setup, status; phase 6: installer); resolving any other entry
+//   command-shape spike). Only the entries ported so far are in PY_ENTRIES (phase 3: review-mode, review-server; phase 4: hook-runner, stats, retro, tasks; phase 5: coordinator, setup, status; phase 6: installer; phase 8: check-naming, release-payload, bump-version, statusline); resolving any other entry
 //   throws a message naming it, so a test that needs a later phase's entry fails on exactly that (each later phase adds its rows).
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding, type SpawnSyncReturns } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -54,6 +54,10 @@ const PY_ENTRIES: Partial<Record<EntryName, Entry>> = {
   retro: { command: PYTHON, args: ["-m", "odd_claude.cli.retro"] },
   tasks: { command: PYTHON, args: ["-m", "odd_claude.cli.tasks"] },
   installer: { command: PYTHON, args: ["-m", "odd_claude.installer"] },
+  "check-naming": { command: PYTHON, args: [join(REPO_ROOT, "scripts", "check_naming.py")] }, // phase 8: the release scripts live in <repo>/scripts
+  "release-payload": { command: PYTHON, args: [join(REPO_ROOT, "scripts", "release_payload.py")] },
+  "bump-version": { command: PYTHON, args: [join(REPO_ROOT, "scripts", "bump_version.py")] },
+  statusline: { command: "/bin/bash", args: [join(PLUGIN_ROOT, "statusline", "statusline.sh")] }, // the same shared script as ts
   "review-server": { command: PYTHON, args: [join(REPO_ROOT, "src", "odd_claude", "mcp", "__main__.py")] }, // a file path: the contract spec asserts args[0] exists
 };
 

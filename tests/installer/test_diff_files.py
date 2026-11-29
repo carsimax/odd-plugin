@@ -78,6 +78,7 @@ def run_both(src, homes, version, selection):
 
 def assert_twin(homes):
     a, b = (snapshot(h.home, h.home) for h in homes)
+    b = {k: v for k, v in b.items() if not k.endswith("/VERSION")}  # v10 only: the staged product version the status line reads (S4)
     assert a.keys() == b.keys()
     for k in a:
         assert a[k] == b[k], k

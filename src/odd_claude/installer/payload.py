@@ -113,8 +113,9 @@ def read_tree(d: str, base: str | None = None, out: PayloadTree | None = None, s
     return out
 
 
-def collect_payload(source_root: str, paths: InstallPaths) -> PayloadTree:
-    """The files a stage would write for `source_root`, with staging-time placeholders already resolved."""
+def collect_payload(source_root: str, paths: InstallPaths, version: str | None = None) -> PayloadTree:
+    """The files a stage would write for `source_root`, with staging-time placeholders already resolved. With `version` the tree also holds
+    `VERSION` (the product version, read by the status line, which has no package.json in a v10 install)."""
     tree: PayloadTree = {}
     for item in PAYLOAD_ITEMS:
         abs_ = os.path.join(source_root, item)
@@ -132,6 +133,8 @@ def collect_payload(source_root: str, paths: InstallPaths) -> PayloadTree:
         if rel.split("/")[0] in _RESOLVED_AT_STAGE and rel.endswith(".md"):
             text = resolve_placeholders(f.data.decode("utf-8", "replace"), {"root": paths.current_link, "data": paths.data_dir})
             tree[rel] = PayloadFile(text.encode("utf-8"), f.mode)
+    if version is not None:
+        tree["VERSION"] = PayloadFile(f"{version}\n".encode(), 0o644)
     return tree
 
 
@@ -149,7 +152,7 @@ def payload_would_change(source_root: str, paths: InstallPaths, version: str) ->
     """True when staging `version` from `source_root` would write something (absent or different content)."""
     assert_version(version)
     d = os.path.join(paths.versions_dir, version)
-    return not os.path.exists(d) or not same_tree(collect_payload(source_root, paths), read_tree(d, skip=(VENV_DIR, WHEEL_STAMP)))
+    return not os.path.exists(d) or not same_tree(collect_payload(source_root, paths, version), read_tree(d, skip=(VENV_DIR, WHEEL_STAMP)))
 
 
 def switch_current(paths: InstallPaths, version: str) -> None:
@@ -285,7 +288,7 @@ def stage_payload(source_root: str, paths: InstallPaths, version: str, venv: Ven
     With `venv`, the version also gets its venv, rebuilt when it is missing or the recorded wheel sha256 differs from the new wheel (a code-only change).
     Without `venv` an existing venv is left alone. A failed venv build leaves the previous venv and payload of an existing version intact."""
     assert_version(version)
-    tree = collect_payload(source_root, paths)
+    tree = collect_payload(source_root, paths, version)
     version_dir = os.path.join(paths.versions_dir, version)
     scratch = tempfile.mkdtemp(prefix="odd-wheel-") if venv else None
     try:
