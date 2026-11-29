@@ -303,3 +303,33 @@ def test_the_launcher_falls_back_to_the_v9_bundle_after_a_rollback_to_v9(sandbox
     (odd / "bin" / "odd-claude.mjs").unlink()
     r = subprocess.run([str(launcher), "status"], env=env, capture_output=True, text=True)
     assert r.returncode == 1 and "scripts/install.sh" in r.stderr
+
+
+def test_install_script_is_executable():
+    assert os.access(SCRIPT, os.X_OK)
+    root = SCRIPT.parents[1]
+    out = subprocess.run(["git", "ls-files", "-s", "scripts/install.sh"], cwd=root, capture_output=True, text=True, check=True).stdout
+    assert out.startswith("100755 ")
+
+
+def test_a_v9_only_latest_release_fails_clearly_and_writes_nothing(tmp_path):
+    rel = tmp_path / "rel"
+    rel.mkdir()
+    (rel / "odd-claude.mjs").write_text("x\n")
+    (rel / "checksums.txt").write_text(hashlib.sha256(b"x\n").hexdigest() + "  odd-claude.mjs\n")
+    b = tmp_path / "bin"
+    b.mkdir()
+    _exe(
+        b / "gh",
+        '#!/bin/sh\ncase "$1 $2" in "auth status") exit 0;; "release view") echo v9.2.0; exit 0;;\n'
+        ' "release download") shift 2; while [ $# -gt 0 ]; do case "$1" in --dir) d=$2; shift 2;;'
+        ' --pattern) [ -f "$REL/$2" ] && cp "$REL/$2" "$d/"; shift 2;; *) shift;; esac; done; exit 0;; esac; exit 1\n',
+    )
+    _exe(b / "uv", '#!/bin/sh\necho called >> "$UVLOG"\n')
+    env = {
+        "PATH": f"{b}:/usr/bin:/bin", "HOME": str(tmp_path), "TMPDIR": str(tmp_path), "REL": str(rel),
+        "UVLOG": str(tmp_path / "uv.log"), "ODD_CLAUDE_HOME": str(tmp_path / "odd"), "ODD_CLAUDE_BIN_DIR": str(tmp_path / "lb"),
+    }
+    r = subprocess.run(["sh", str(SCRIPT), "--no-run"], env=env, capture_output=True, text=True)
+    assert r.returncode == 1 and "release v9.2.0 has no odd_claude-9.2.0-py3-none-any.whl" in r.stderr
+    assert not (tmp_path / "odd").exists() and not (tmp_path / "lb").exists() and not (tmp_path / "uv.log").exists()

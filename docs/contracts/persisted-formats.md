@@ -4,6 +4,8 @@ Phase 1 of `docs/roadmap-v10-python.md`: every format below is a contract the Py
 
 Capture sandbox (historical): a `mktemp -d` sandbox with its own `HOME`, data dir and git repos, with a fake `claude` first on `PATH`; the real `~/.claude`, `~/.odd-claude` and data dir were never touched. Normalization, everywhere except Review store: the sandbox path becomes `<SANDBOX>` and every ISO-8601 UTC timestamp becomes `<TIMESTAMP>`. A test plants a fixture by substituting `<SANDBOX>` with its own sandbox and `<TIMESTAMP>` with a fixed instant. Session id is the fixed `sess-contract-0001` (not normalized).
 
+In every section `<dataDir>` is the resolved data dir (see Data dir env). File names use `safe_segment(id)`: every character outside `[A-Za-z0-9_-]` becomes `_`, truncated to 128 characters, empty becomes `_`.
+
 ## Session state
 
 - Path: `<dataDir>/sessions/<id>.json`; lock file `<id>.json.lock` during read-modify-write; written atomically (tmp file in the same dir, then rename); pruned after 7 days of mtime unless locked.
