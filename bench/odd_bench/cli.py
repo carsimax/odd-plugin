@@ -98,17 +98,13 @@ def comparison_paths(out: str) -> dict[str, str]:
 
 def declared_divergences() -> dict[str, list[str]]:
     """Journey id to the declared reasons the oracle's expectation differs from the shared one: the divergences the oracle subject
-    declares, plus the product default RDD mode (on, where odd's is off) wherever a journey inspects it. Derived from the same
+    declares (RDD is on by default in both products, so it is no divergence). Derived from the same
     expectation functions the oracle runs with, so the list cannot drift from what the oracle row is checked against."""
     out: dict[str, list[str]] = {}
     for d in JOURNEY_DEFS:
         if same_json(oracle_expected(d), expected_projection(d)):
             continue
         reasons = [f"step {x['step'] + 1}: {x['comment']}" for x in DIVERGENCES if x["journey"] == d.id]
-        own = {x["step"] for x in DIVERGENCES if x["journey"] == d.id}
-        steps = oracle_expected(d)["steps"]
-        if any(i not in own and not same_json(steps[i], {"step": s["do"]["kind"], **s["expect"]}) for i, s in enumerate(d.steps)):
-            reasons.append("product default RDD mode is on (odd: off)")
         out[d.id] = reasons
     return out
 

@@ -36,7 +36,7 @@ correction_journeys: list[JourneyDef] = [
             step({"kind": "captureAll", "verdict": "findings"}, {"outcome": "correction_required", "state": "correction_required", "lenses": 4}),
             step({"kind": "correct", "edit": "drift"}, {"outcome": "edited"}),
             step({"kind": "start", "consent": "relay"}, {"outcome": "refused", "reason": "correction_pending"}),
-            step({"kind": "inspect"}, {"outcome": "inspected", "mode": "off", "lineages": 1}),
+            step({"kind": "inspect"}, {"outcome": "inspected", "mode": "on", "lineages": 1}),
         ],
     ),
     JourneyDef(
@@ -57,7 +57,7 @@ correction_journeys: list[JourneyDef] = [
             step({"kind": "start", "consent": "relay"}, {"outcome": "consent_required", "risk": "medium", "state": "none"}),
             step({"kind": "correct", "edit": "drift"}, {"outcome": "edited"}),
             step({"kind": "answerConsent", "answer": "granted"}, {"outcome": "refused", "reason": "binding_drift", "state": "none"}),
-            step({"kind": "inspect"}, {"outcome": "inspected", "mode": "off", "lineages": 0}),
+            step({"kind": "inspect"}, {"outcome": "inspected", "mode": "on", "lineages": 0}),
         ],
     ),
 ]

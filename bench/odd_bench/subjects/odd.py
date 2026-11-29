@@ -5,6 +5,7 @@
 Reviewer verdicts come from the fake `claude` on the sandbox PATH (synthesized from the sandbox's verdict plan, no model).
 Observations are normalized: outcome, state, gate decision, reason class, counts; never bytes, hashes or ids."""
 import json
+import os
 from typing import Any
 
 from ..journey import JourneyEnv, JourneyDef, Observation
@@ -303,10 +304,16 @@ class OddSession:
             raise RuntimeError(f"{event} hook printed non-JSON output: {text[:200]}") from None
 
     def _gateCheck(self, step: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
-        # The delivery hook never denies: the command always runs (at most one advisory notice), so a permission decision is a failure.
+        # The delivery gate is advisory (S4e): a permission decision is a failure. The S6b guard ask on `git push` is a separate mechanism:
+        # the gate journeys allow it through the guardrails config (HOME is the sandbox home), and an ask that still arrives fails loudly, never silently.
+        guards = os.path.join(self.env.sandbox.home, ".odd-claude")
+        os.makedirs(guards, exist_ok=True)
+        with open(os.path.join(guards, "runtime-guardrails.json"), "w", encoding="utf-8") as f:
+            json.dump({"guardedCommands": {"gitPush": "allow"}}, f)
         out = self._hook("PreToolUse", {"session_id": "bench-gate", "tool_name": "Bash", "tool_input": {"command": delivery_command(step["command"])}})
-        if ((out or {}).get("hookSpecificOutput") or {}).get("permissionDecision") is not None:
-            raise RuntimeError("the PreToolUse delivery hook returned a permission decision")
+        decision = ((out or {}).get("hookSpecificOutput") or {}).get("permissionDecision")
+        if decision is not None:
+            raise RuntimeError(f"the PreToolUse delivery hook returned a permission decision ({decision})")
         return {"outcome": "allow", "gate": "allow"}
 
     def _stopHook(self, step: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
@@ -341,9 +348,9 @@ class OddSubject:
 
     def open(self, env: JourneyEnv, fixture: dict[str, Any]) -> OddSession:
         apply_fixture(env.sandbox, fixture)
-        if fixture.get("rdd") == "on":
+        if fixture.get("rdd") in ("on", "off"):  # RDD is on by default (S4b): an "off" journey records it explicitly
             cmd = env.commands.review_mode
-            r = env.run_hook("review_mode", cmd[0], [*cmd[1:], "enable", "--data-dir", env.sandbox.data_dir])
+            r = env.run_hook("review_mode", cmd[0], [*cmd[1:], "enable" if fixture["rdd"] == "on" else "disable", "--data-dir", env.sandbox.data_dir])
             failure = hook_failure("review-mode setup", r)
             if failure is not None:
                 raise RuntimeError(failure)

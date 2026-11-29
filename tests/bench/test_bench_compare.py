@@ -362,11 +362,12 @@ def test_output_and_comparison_paths_a_directory_or_name_json():
     assert output_paths("/t/r.json", "odd") == {"odd": "/t/r.json"}
 
 
-def test_declared_divergences_list_the_oracle_divergences_and_the_rdd_default_by_journey_id():
+def test_declared_divergences_list_the_oracle_divergences_by_journey_id_and_the_rdd_default_is_none_since_both_are_on():
     d = declared_divergences()
     assert any("decline persists nothing" in t for t in d["consent-declined-creates-no-review"])
     assert "duplicate-start-guard-during-correction" in d and "binding-drift-mid-run" in d
-    assert any(any("RDD" in t for t in v) for v in d.values())
+    assert not any("RDD" in t for v in d.values() for t in v)
+    assert "consent-never-answered-implicitly" not in d and "high-risk-four-lens-group" not in d
     assert "gate-push-denied-unreviewed-high-risk" not in d
 
 

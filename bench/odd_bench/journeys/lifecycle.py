@@ -55,7 +55,7 @@ lifecycle_journeys: list[JourneyDef] = [
         steps=[
             step({"kind": "start", "consent": "relay"}, {"outcome": "consent_required", "risk": "medium", "state": "none"}),
             step({"kind": "answerConsent", "answer": "declined"}, {"outcome": "declined", "risk": "medium", "state": "declined"}),
-            step({"kind": "inspect"}, {"outcome": "inspected", "mode": "off", "lineages": 0}),
+            step({"kind": "inspect"}, {"outcome": "inspected", "mode": "on", "lineages": 0}),
             step({"kind": "status"}, {"outcome": "status", "next": "stop", "state": "none"}),
         ],
     ),
@@ -67,7 +67,7 @@ lifecycle_journeys: list[JourneyDef] = [
         steps=[
             step({"kind": "start", "consent": "relay"}, {"outcome": "consent_required", "risk": "medium", "state": "none"}),
             step({"kind": "start", "consent": "relay"}, {"outcome": "consent_required", "risk": "medium", "state": "none"}),
-            step({"kind": "inspect"}, {"outcome": "inspected", "mode": "off", "lineages": 0}),
+            step({"kind": "inspect"}, {"outcome": "inspected", "mode": "on", "lineages": 0}),
             step({"kind": "status"}, {"outcome": "status", "next": "start", "state": "none"}),
         ],
     ),
