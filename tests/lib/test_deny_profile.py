@@ -174,7 +174,21 @@ def test_no_python_source_outside_the_setup_modules_mentions_the_deny_profile():
     for f in (ROOT / "src" / "odd_claude").rglob("*.py"):
         if f.name in owners and f.parent.name in ("lib", "cli"):
             continue
-        assert not re.search(rf"permissions\.{KEY}|DENY_PROFILE|deny_profile", f.read_text(encoding="utf-8")), str(f)
+        text = f.read_text(encoding="utf-8")
+        if f.name == "orchestrate.py" and f.parent.name == "installer":
+            text = _without_the_retirement(text)
+        assert not re.search(rf"permissions\.{KEY}|DENY_PROFILE|deny_profile", text), str(f)
+
+
+def _without_the_retirement(text: str) -> str:
+    """The installer may touch the profile only to retire it (S6g): its import, the call, and `retire_deny_profile`, which only ever removes."""
+    start = text.index("def retire_deny_profile(")
+    end = text.index("\ndef ", start + 1)
+    body = text[start:end]
+    assert 'apply_deny_profile(opts, "remove")' in body and '"install"' not in body
+    rest = text[:start] + text[end:]
+    rest = rest.replace("from ..lib.setup_fs import SetupOptions, apply_deny_profile, error_message, read_deny_owned", "")
+    return rest.replace("retire_deny_profile(ctx, rep, out)", "")
 
 
 def test_s6_remove_after_restore_never_deletes_a_rule_the_user_re_added_by_hand(tmp_path):
