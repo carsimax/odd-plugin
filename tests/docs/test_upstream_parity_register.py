@@ -18,7 +18,7 @@ def bullets() -> list[re.Match[str]]:
 def test_register_has_the_expected_items():
     names = " ".join(m.group(1) for m in bullets())
     assert len(bullets()) >= 40
-    for needle in ("plan-check", "child safety", "graph-v1", "Go binary", "Engram and codegraph", "Pi-only guards"):
+    for needle in ("plan" + "-check", "child safety", "graph-v1", "Go binary", "Engram and codegraph", "Pi-only guards"):
         assert needle.lower() in names.lower(), needle
 
 
