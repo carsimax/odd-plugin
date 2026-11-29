@@ -32,3 +32,98 @@ Route: Coordinator ON, every write is an odd-worker. T1, T2, T3 are independent 
 - L7 (2026-11-29): Mapping (four explorers): ~589 tracked TS/JS-family files: ~270 v9 implementation/build (`plugins/odd-claude` src, dist, tui, configs), ~44 bench harness TS (~3.2k source + ~2.3k spec lines, no npm deps), ~194 eval task data files, ~12 spikes, 1 payload workflow JS. Contract suite: 17 specs, 84 tests (+4 py variants), 8 testkits, ~3.3k lines, all process-level black-box. ~88 `test_diff_*` files plus clikit/hookkit/mcp conftest/inline JS call node; no recorder exists. Payload move: ~8 code/script files and ~25 Python test files hold `plugins/odd-claude` literals; `hooks/hooks.json` is read by the v10 installer (data kept, commands node-specific); `module_root()` and `plugin_version()` both use `parents[3]` (change together).
 - L8 (2026-11-29): Hook startup metric: "Redefinirla para Python (Recommended)" (question: "Bench tiene una métrica de arranque de hooks (hookphase) que mide las fases de importación del build de Node (dist/hooks/lazy.js). En Python esas fases no existen igual. ¿Qué hago con esa métrica al portar bench?"; option text: "Se mide el arranque del hook Python como caja negra (tiempo total de `odd-claude hook <Event>`, y si se puede el tiempo de importación con -X importtime), con un nombre nuevo, documentado en docs/bench.md; las cifras viejas de Node no son comparables.").
 - L9 (2026-11-29): Plan check: 10 findings; F3 asked (L8); F1, F2, F6, F7, F10 checks made runnable; F4 assets kept at repo root; F5 exemption narrowed to the exact workflow file and eval task dirs; F8 T2/T3 use `module_root()`; F9 T3 Risk item 3.
+- L10 (2026-11-29): T1 deleted-file -> covering-test mapping:
+  - tests/cli/test_diff_background_subagents.py -> tests/cli/test_background_subagents.py
+  - tests/cli/test_diff_cli_edges.py -> tests/cli/test_cli_edges.py (new)
+  - tests/cli/test_diff_codegraph_trust.py -> tests/cli/test_codegraph_trust.py
+  - tests/cli/test_diff_codegraph_warm.py -> tests/cli/test_codegraph_warm.py
+  - tests/cli/test_diff_coordinator.py -> tests/cli/test_coordinator.py
+  - tests/cli/test_diff_doctor.py -> tests/cli/test_doctor.py
+  - tests/cli/test_diff_payload_lines.py -> per-command files tests/cli/test_{background_subagents,coordinator,profiles,scratch,stats,retro,setup,tasks}.py
+  - tests/cli/test_diff_profiles.py -> tests/cli/test_profiles.py
+  - tests/cli/test_diff_retro.py -> tests/cli/test_retro.py
+  - tests/cli/test_diff_scratch.py -> tests/cli/test_scratch.py
+  - tests/cli/test_diff_setup.py -> tests/cli/test_setup.py
+  - tests/cli/test_diff_setup_mkdir.py -> tests/cli/test_setup_errors.py + tests/lib/test_setup_fs_guards.py (new, mkdir errno/leaf path)
+  - tests/cli/test_diff_skill_registry.py -> tests/cli/test_skill_registry.py
+  - tests/cli/test_diff_stats.py -> tests/cli/test_stats.py
+  - tests/cli/test_diff_status.py -> tests/cli/test_status.py
+  - tests/cli/test_diff_tasks.py -> tests/cli/test_tasks.py
+  - tests/hooks/test_diff_inputs.py -> tests/hooks/test_degenerate_inputs.py (new) + test_fail_open.py + test_run.py
+  - tests/hooks/test_diff_lifecycle.py -> tests/hooks/test_lifecycle.py
+  - tests/hooks/test_diff_post_tool_use.py -> tests/hooks/test_post_tool_use.py
+  - tests/hooks/test_diff_pre_tool_use.py -> tests/hooks/test_degenerate_inputs.py (new) + tests/hooks/test_notice_order.py (new) + tests/lib/test_advisory_notices.py
+  - tests/hooks/test_diff_run.py -> tests/hooks/test_run.py
+  - tests/hooks/test_diff_session_end.py -> tests/hooks/test_session_end.py
+  - tests/hooks/test_diff_session_start.py -> tests/hooks/test_session_start.py
+  - tests/hooks/test_diff_stop.py -> tests/hooks/test_stop.py
+  - tests/hooks/test_diff_stop_failure.py -> tests/hooks/test_stop_failure.py
+  - tests/hooks/test_diff_subagents.py -> tests/lib/test_subagents.py (cap test) + tests/hooks/test_fail_open.py
+  - tests/hooks/test_diff_user_prompt_submit.py -> tests/hooks/test_run.py + test_lifecycle.py + tests/lib/test_context.py + tests/hooks/test_notice_order.py (new)
+  - tests/installer/test_diff_files.py -> tests/installer/test_files.py
+  - tests/installer/test_diff_orchestrate.py -> tests/installer/test_orchestrate.py
+  - tests/installer/test_diff_pure.py -> tests/installer/test_core.py + test_files.py + test_claude_md.py + test_payload.py
+  - tests/installer/test_diff_settings.py -> tests/installer/test_{claude_ai,statusline,builtin_plugins,deps,hooks_config,managed_settings}.py
+  - tests/installer/test_diff_update.py -> tests/installer/test_update.py
+  - tests/lib/test_diff_advisory_notices.py -> tests/lib/test_advisory_notices.py
+  - tests/lib/test_diff_agent_status.py -> tests/lib/test_agent_status.py
+  - tests/lib/test_diff_background_subagents.py -> tests/lib/test_background_subagents.py
+  - tests/lib/test_diff_codegraph.py -> tests/lib/test_codegraph.py
+  - tests/lib/test_diff_codegraph_trust.py -> tests/lib/test_codegraph_trust.py
+  - tests/lib/test_diff_context.py -> tests/lib/test_context.py
+  - tests/lib/test_diff_context_backstop.py -> tests/lib/test_context_backstop.py
+  - tests/lib/test_diff_deny_profile.py -> tests/lib/test_deny_profile.py
+  - tests/lib/test_diff_doctor.py -> tests/lib/test_doctor.py
+  - tests/lib/test_diff_exploration_budget.py -> tests/lib/test_exploration_budget.py
+  - tests/lib/test_diff_feature_doc.py -> tests/lib/test_feature_doc.py
+  - tests/lib/test_diff_profiles.py -> tests/lib/test_profiles.py
+  - tests/lib/test_diff_quota.py -> tests/lib/test_quota.py
+  - tests/lib/test_diff_retro.py -> tests/lib/test_retro.py
+  - tests/lib/test_diff_root.py -> tests/lib/test_root.py
+  - tests/lib/test_diff_session_integrations.py -> tests/lib/test_session_integrations.py
+  - tests/lib/test_diff_setup.py -> tests/lib/test_setup.py
+  - tests/lib/test_diff_setup_fs.py -> tests/lib/test_setup.py + test_setup_safety.py + tests/lib/test_setup_fs_guards.py (new: dangling symlink, read-only, mkdir errno, symlink loop)
+  - tests/lib/test_diff_skill_registry.py -> tests/lib/test_skill_registry.py
+  - tests/lib/test_diff_state.py -> tests/lib/test_state.py
+  - tests/lib/test_diff_stats.py -> tests/lib/test_stats.py
+  - tests/lib/test_diff_stats_coercion.py -> tests/lib/test_stats_coercion.py (new)
+  - tests/lib/test_diff_status.py -> tests/lib/test_status.py
+  - tests/lib/test_diff_subagents.py -> tests/lib/test_subagents.py
+  - tests/lib/test_diff_system.py -> tests/lib/test_system.py
+  - tests/lib/test_diff_terminal.py -> tests/lib/test_terminal.py
+  - tests/lib/test_diff_transcript_path.py -> tests/lib/test_transcript_path.py
+  - tests/lib/test_diff_transcript_tail.py -> tests/lib/test_transcript_tail.py
+  - tests/lib/test_diff_version.py -> tests/lib/test_version.py
+  - tests/mcp/test_diff_review_server.py -> tests/mcp/test_review_server.py
+  - tests/review/test_diff_ack.py -> tests/review/test_ack.py
+  - tests/review/test_diff_artifact.py -> tests/review/test_artifact.py
+  - tests/review/test_diff_boot_id.py -> tests/review/test_boot_id.py
+  - tests/review/test_diff_canonical.py -> tests/review/test_canonical.py
+  - tests/review/test_diff_capture.py -> tests/review/test_capture.py
+  - tests/review/test_diff_capture_mixed.py -> tests/review/test_capture.py (mixed v9/py interop: obsolete: v9 interop)
+  - tests/review/test_diff_consent.py -> tests/review/test_consent.py
+  - tests/review/test_diff_contract.py -> tests/review/test_contract.py
+  - tests/review/test_diff_due.py -> tests/review/test_due.py
+  - tests/review/test_diff_gate.py -> tests/review/test_gate.py
+  - tests/review/test_diff_lineage.py -> tests/review/test_lineage.py
+  - tests/review/test_diff_lock.py -> tests/review/test_lock.py
+  - tests/review/test_diff_machine_id.py -> tests/review/test_machine_id.py
+  - tests/review/test_diff_mode.py -> tests/review/test_mode.py
+  - tests/review/test_diff_procs.py -> tests/review/test_lock_race.py + test_lock.py (v9/py interop: obsolete: v9 interop)
+  - tests/review/test_diff_reviewer_model.py -> tests/review/test_reviewer_model.py
+  - tests/review/test_diff_risk.py -> tests/review/test_risk.py
+  - tests/review/test_diff_run.py -> tests/review/test_run.py
+  - tests/review/test_diff_runner.py -> tests/review/test_runner.py
+  - tests/review/test_diff_schema.py -> tests/review/test_schema.py
+  - tests/review/test_diff_snapshot.py -> tests/review/test_snapshot.py
+  - tests/review/test_diff_start.py -> tests/review/test_start.py
+  - tests/review/test_diff_state.py -> tests/review/test_state.py
+  - tests/review/test_diff_status.py -> tests/review/test_status.py
+  - tests/review/test_diff_store.py -> tests/review/test_store.py
+  - tests/review/test_diff_start_race.py -> tests/review/test_start_race.py (new, py-only)
+  - tests/lib/v9_oracle.py -> obsolete: v9 interop (the oracle itself)
+  - tests/lib/test_v9_oracle.py -> obsolete: v9 interop (tested the oracle)
+  - tests/lib/test_norm_prog.py -> obsolete: v9 interop (norm_prog helper removed)
+  - tests/mcp/test_tools_list_parity.py -> tests/mcp/test_tools_list_snapshot.py (new, fixture tests/mcp/fixtures/tools-list.json) + tests/mcp/test_review_server.py
+  - tests/mcp/test_cross_impl_transaction.py -> obsolete: v9 interop (transactions covered by tests/review/test_start.py, test_capture.py, test_lock_race.py)
+  - New gap tests: tests/cli/test_cli_edges.py, tests/hooks/test_degenerate_inputs.py, tests/hooks/test_notice_order.py, tests/lib/test_stats_coercion.py, tests/lib/test_setup_fs_guards.py, tests/review/test_start_race.py, tests/mcp/test_tools_list_snapshot.py.
