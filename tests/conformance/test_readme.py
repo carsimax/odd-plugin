@@ -40,3 +40,22 @@ def test_readme_commands_exist():
             for word in re.findall(r"odd-claude ([a-z][a-z-]*)", body):
                 assert word in known, f"{path.name} / {heading}: `odd-claude {word}` is not a subcommand"
             assert not re.search(r"\bnode |\bnpm ", body), f"{path.name} / {heading}: node/npm instruction"
+
+
+def s8_bodies():
+    for path, headings in S8_SECTIONS.items():
+        text = path.read_text(encoding="utf-8")
+        for heading in headings:
+            yield path, heading, section(text, heading)
+
+
+def test_s8_sections_name_no_dist_or_js_paths():
+    for path, heading, body in s8_bodies():
+        assert not re.search(r"\bdist/|\.m?js\b", body), f"{path.name} / {heading}: dist/ or .js/.mjs path"
+
+
+def test_readme_no_terminal_exit_code_matches_the_real_exit():
+    claimed = re.search(r"without a subcommand it prints the usage and exits (\d)", section(PLUGIN_README.read_text(encoding="utf-8"), "Installer"))
+    assert claimed
+    r = subprocess.run([str(Path(sys.executable).parent / "odd-claude")], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == int(claimed.group(1))

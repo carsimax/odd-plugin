@@ -128,7 +128,14 @@ mkdir -p "$BIN_DIR"
 
 LAUNCHER="$BIN_DIR/odd-claude"
 LSTAGE="$BIN_DIR/.odd-claude.$$"
-printf '#!/bin/sh\nexec "%s/current/venv/bin/odd-claude" "$@"\n' "$HOME_DIR" > "$LSTAGE"
+# After a rollback to v9 `current` has no venv: run the v9 bundle (`bin/` survives rollback; only a purge removes it) or say what to do.
+cat > "$LSTAGE" <<LAUNCHER_EOF
+#!/bin/sh
+if [ -x "$HOME_DIR/current/venv/bin/odd-claude" ]; then exec "$HOME_DIR/current/venv/bin/odd-claude" "\$@"; fi
+if [ -f "$HOME_DIR/bin/odd-claude.mjs" ]; then exec node "$HOME_DIR/bin/odd-claude.mjs" "\$@"; fi
+echo "odd-claude: no v10 install under $HOME_DIR/current (rolled back to v9?) and no v9 bundle at $HOME_DIR/bin/odd-claude.mjs; reinstall with scripts/install-v10.sh or scripts/install.sh" >&2
+exit 1
+LAUNCHER_EOF
 chmod 755 "$LSTAGE"
 mv -f "$LSTAGE" "$LAUNCHER"
 printf 'Installed %s and %s\n' "$VDIR" "$LAUNCHER"

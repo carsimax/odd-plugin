@@ -1,7 +1,6 @@
 """Plain entry (no TUI): `python -m odd_claude.installer <command> [flags]` (port of v9 installer/bin.ts)."""
 import os
 import sys
-from importlib import metadata
 
 from ..lib.version import plugin_version
 from .cli import CliIo, run_cli
@@ -12,10 +11,7 @@ def _version() -> str:
     try:
         return plugin_version()
     except Exception:  # noqa: BLE001
-        try:
-            return metadata.version("odd-claude")  # an installed wheel has no pyproject.toml next to it
-        except metadata.PackageNotFoundError:
-            return "unknown"
+        return "unknown"
 
 
 def _write(stream):

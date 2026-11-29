@@ -37,3 +37,20 @@ def test_version_is_10_0_0_and_orders_above_the_last_ts_release():
     assert plugin_version() == "10.0.0"
     assert compare_versions(plugin_version(), "9.2.0") == 1
     assert compare_versions("9.2.0", plugin_version()) == -1
+
+
+def test_without_a_pyproject_the_version_comes_from_the_installed_metadata(monkeypatch):
+    from importlib import metadata
+
+    import odd_claude.lib.version as v
+
+    # An installed wheel has no pyproject.toml three levels above the package: point the default root at an empty directory.
+    class Gone:
+        def resolve(self):
+            return self
+
+        parents = [None] * 3 + [Path("/nonexistent-odd-claude-root")]
+
+    monkeypatch.setattr(v, "Path", lambda *_a, **_k: Gone())
+    monkeypatch.setattr(metadata, "version", lambda name: "10.0.0" if name == "odd-claude" else pytest.fail(name))
+    assert v.plugin_version() == "10.0.0"

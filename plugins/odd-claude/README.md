@@ -6,9 +6,9 @@ A global Claude Code harness (installed with a TUI, no longer a plugin) that por
 
 Breaking for the installer, not for your data:
 
-- odd-claude is now a Python implementation (uv, Python 3.14); the install needs no Node. The Textual TUI replaces the Node one.
+- odd-claude is now a Python implementation (uv, Python >= 3.14); the install needs no Node. The Textual TUI replaces the Node one.
 - On-disk formats are the same as v9: `~/.claude` files, the manifest, settings state, backups and the data dir are read as before.
-- Install layout: each version lives in `~/.odd-claude/versions/<v>/` with its own uv venv, `current` points at it and a launcher is written to `~/.local/bin/odd-claude`. Install with `scripts/install-v10.sh`.
+- Install layout: each version lives in `~/.odd-claude/versions/<v>/` with its own uv venv, `current` points at it. `scripts/install-v10.sh` also writes the launcher `~/.local/bin/odd-claude`; an install from a checkout (`uv run odd-claude install --source .`) does not. Install with `scripts/install-v10.sh`.
 - Rolling back to v9 is supported (`odd-claude rollback`, or reinstall v9 with `scripts/install.sh`).
 
 ## What's new in 9.2.0
@@ -295,11 +295,11 @@ The only block the plugin can emit is the Stop settle reminder (user decision S3
 
 **Which commands get the notice.** A word match on the command text, as upstream does: `git ... push` and `gh ... pr create|merge`. It only decides whether to read the review status once, so a spurious match costs at most one harmless notice, and a miss (an alias, a script, `$(echo git) push`) shows nothing. It never decides whether the command runs.
 
-**Read-only.** Neither hook starts a review, answers consent or writes authority. The Stop reason routes you to the review tools and names the real off switch (`review-mode.js disable`).
+**Read-only.** Neither hook starts a review, answers consent or writes authority. The Stop reason routes you to the review tools and names the real off switch (`odd-claude review-mode disable`).
 
 ### Review MCP tools
 
-A stdio server, `dist/mcp/review-server.js`, registered by the installer as the user-scope MCP server `odd-review`. It has no dependencies, speaks the minimal MCP stdio protocol (`initialize`, `tools/list`, `tools/call`, `ping`, cancellation) and writes only protocol messages to stdout. Claude Code lists the tools as `mcp__odd-review__<name>`. The names are bare (`review_*`) because the plugin guard forbids an `odd`-prefixed review tool name in shipped files.
+A stdio server, started with `odd-claude mcp review` (the installer registers `<root>/venv/bin/python -m odd_claude.mcp.review_server`), registered by the installer as the user-scope MCP server `odd-review`. It has no dependencies, speaks the minimal MCP stdio protocol (`initialize`, `tools/list`, `tools/call`, `ping`, cancellation) and writes only protocol messages to stdout. Claude Code lists the tools as `mcp__odd-review__<name>`. The names are bare (`review_*`) because the plugin guard forbids an `odd`-prefixed review tool name in shipped files.
 
 | Tool | What it does |
 |---|---|
@@ -324,7 +324,7 @@ Conventions:
 
 ### Where state lives
 
-`<git-common-dir>/odd-plugin/review-transactions/v2/<lineage>/…`, plus `odd-plugin/` lock files, declines (`odd-plugin/declines/`) and the clone override. It never reads or writes the upstream engine's authority or any other tool's tree. Writes are atomic with a revision check; the store lock is a directory with an owner token and a bounded wait (Node has no `flock`). Hashes use the domain `odd-claude.<domain>/v<N>` over one canonical JSON.
+`<git-common-dir>/odd-plugin/review-transactions/v2/<lineage>/…`, plus `odd-plugin/` lock files, declines (`odd-plugin/declines/`) and the clone override. It never reads or writes the upstream engine's authority or any other tool's tree. Writes are atomic with a revision check; the store lock is a directory with an owner token and a bounded wait (no `flock` is used). Hashes use the domain `odd-claude.<domain>/v<N>` over one canonical JSON.
 
 ### Reviewer isolation
 
@@ -334,7 +334,7 @@ Reviewers run as isolated `claude -p` children: `--print --output-format text --
 
 - **Lexical notice.** The delivery notice reads the command text. Known misses: a delivery through a shell alias or a script, `$(echo git) push`, here-strings, and `gh api`; they show no notice and nothing else changes, because the notice never blocks.
 - **Accepted advisories.** An untracked `.git` file that redirects the repository can only be created by someone who can already write the clone's own override, so it is not defended against.
-- **Locks.** Takeover of a dead lock needs proof of death: the owner must be local and its pid dead. The owner records `host`, a stable random `machine` id (persisted at `${XDG_STATE_HOME:-~/.local/state}/odd-plugin/machine-id`) and a `boot` identity (Linux: boot_id plus pid namespace; macOS: `kern.bootsessionuuid`). It is local by id only when machine id AND boot identity exist on both sides and are equal, so a changed hostname (macOS network changes) no longer blocks it and a container or another host sharing the state directory never counts as local. In every other case (older record, missing id or boot, different ids) the hostname is compared as before, and a changed hostname there is never taken over (fail closed: remove `LOCK` by hand after checking the owner). Two machines with the same hostname sharing a store over a network filesystem remain a limit of the hostname rule. Likewise, a container that mounts the state directory AND has the same hostname as the host falls under the hostname rule (it is treated as local), as two NFS machines sharing a hostname do. A pid reused by another live process is never taken over. A complete claim-exclusivity guarantee needs a no-replace rename (`RENAME_EXCL`/`RENAME_NOREPLACE`), which Node does not expose; the claim protocol narrows the window but cannot close it. Dead `LOCK` directories are reclaimed on the next mutation, not by a read.
+- **Locks.** Takeover of a dead lock needs proof of death: the owner must be local and its pid dead. The owner records `host`, a stable random `machine` id (persisted at `${XDG_STATE_HOME:-~/.local/state}/odd-plugin/machine-id`) and a `boot` identity (Linux: boot_id plus pid namespace; macOS: `kern.bootsessionuuid`). It is local by id only when machine id AND boot identity exist on both sides and are equal, so a changed hostname (macOS network changes) no longer blocks it and a container or another host sharing the state directory never counts as local. In every other case (older record, missing id or boot, different ids) the hostname is compared as before, and a changed hostname there is never taken over (fail closed: remove `LOCK` by hand after checking the owner). Two machines with the same hostname sharing a store over a network filesystem remain a limit of the hostname rule. Likewise, a container that mounts the state directory AND has the same hostname as the host falls under the hostname rule (it is treated as local), as two NFS machines sharing a hostname do. A pid reused by another live process is never taken over. A complete claim-exclusivity guarantee needs a no-replace rename (`RENAME_EXCL`/`RENAME_NOREPLACE`), which the standard library does not expose; the claim protocol narrows the window but cannot close it. Dead `LOCK` directories are reclaimed on the next mutation, not by a read.
 - **Abandoned lineage directory.** A crash in the middle of START can leave an empty lineage directory (or one holding only an `.atomic-*` temp). It is inert (never read as state, reported by `review_inspect` as unreadable, a restart opens a new lineage). The next START sweeps, under the store lock, at most 16 per call of those older than one hour, examining at most 512 old lineage directories per call (a directory that holds a `review-state.json` is live and skipped without using that budget, so live lineages no longer count against that cap; abandoned directories past the first 10000 lineage entries, or behind 512 or more old non-removable directories, are not reached); it never removes a directory with a state, a receipt, a `LOCK` or any other file, never follows a symlink, and read-only tools never sweep.
 - **Deferred.** Recover, reclaim, quarantine and legacy maintenance are not part of v2 (see the [roadmap](../../docs/roadmap.md)).
 
@@ -429,7 +429,7 @@ Claude Code removes `AskUserQuestion` from every subagent (verified on 2.1.327).
 
 | Need | For |
 |---|---|
-| `uv` and Python 3.14 | the installer, the hooks and the review MCP server (no Node) |
+| `uv` and Python >= 3.14 (`requires-python` in `pyproject.toml`; uv picks the interpreter) | the installer, the hooks and the review MCP server (no Node) |
 | `gh`, authenticated (`gh auth login`) | downloading releases of the private repository `carsimax/odd-plugin` |
 | `jq` | the status line |
 | git | the harness (`/odd-doctor` checks it) |
@@ -487,7 +487,7 @@ odd-claude update | rollback [--to <version>] | models --profile max | backups [
 odd-claude reapply
 ```
 
-The TUI keys are: up/down to move, enter to continue, esc to go back, space to toggle, left/right to change a model, `q` to quit. Without a terminal and without a subcommand it prints the usage and exits 2; a failed step exits 1.
+The TUI keys are: up/down to move, enter to continue, esc to go back, space to toggle, left/right to change a model, `q` to quit. Without a terminal and without a subcommand it prints the usage and exits 0; a failed step exits 1.
 
 ### Subcommands
 

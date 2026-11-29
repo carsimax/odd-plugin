@@ -4,7 +4,8 @@ order). Both run as real stdio children from the same working directory and envi
 import json
 
 import pytest
-from mcp.conftest import child_env, needs_v9_server, norm, run_raw
+from odd_claude.lib.version import plugin_version
+from mcp.conftest import unversion, child_env, needs_v9_server, norm, run_raw
 
 pytestmark = needs_v9_server
 
@@ -53,9 +54,10 @@ def test_s3_tools_list_json_is_identical_including_key_order(tmp_path):
 def test_s3_initialize_result_is_identical_to_v9(tmp_path, params):
     msg = {"jsonrpc": "2.0", "id": "i", "method": "initialize", **({} if params is None else {"params": params})}
     v9, py = both(lines(msg), tmp_path)
-    assert py == v9
+    # The only intended difference from v9 is the server version (v9 read package.json, v10 reads pyproject.toml).
+    assert unversion(py) == v9
     r = json.loads(py)["result"]
-    assert r["serverInfo"] == {"name": "odd-review", "version": "9.2.0"}
+    assert r["serverInfo"] == {"name": "odd-review", "version": plugin_version()}
     assert r["capabilities"] == {"tools": {"listChanged": False}}
 
 
@@ -67,5 +69,5 @@ def test_s3_a_session_initialize_initialized_ping_list_answers_identically(tmp_p
         {"jsonrpc": "2.0", "id": 3, "method": "tools/list"},
     )
     v9, py = both(data, tmp_path)
-    assert norm(py) == norm(v9)
+    assert [unversion(x) for x in norm(py)] == norm(v9)
     assert len(norm(py)) == 3

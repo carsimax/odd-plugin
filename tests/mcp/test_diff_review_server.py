@@ -9,7 +9,7 @@ import time
 import pytest
 from odd_claude.mcp.server_core import MAX_LINE_BYTES
 
-from mcp.conftest import Fx, Stdio, binding_values, child_env, choice_args, make_echo_claude, needs_v9_server, norm, run_raw
+from mcp.conftest import unversion, Fx, Stdio, binding_values, child_env, choice_args, make_echo_claude, needs_v9_server, norm, run_raw
 
 pytestmark = needs_v9_server
 
@@ -43,7 +43,7 @@ def both(fx: Fx, data: bytes, extra_path=None):
 
 def assert_same(fx: Fx, data: bytes, expect_lines: int | None = None):
     v9, py = both(fx, data)
-    assert norm(py) == norm(v9)
+    assert [unversion(x) for x in norm(py)] == norm(v9)
     if expect_lines is not None:
         assert len(norm(py)) == expect_lines
     return py

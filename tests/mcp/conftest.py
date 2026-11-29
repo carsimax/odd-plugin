@@ -2,6 +2,7 @@
 with the reviewer always injected (never the real `claude`), and a stdio driver that runs the v9 server (`node dist/mcp/review-server.js`)
 or the Python server as a child process with a sandboxed HOME and data dir. The autouse `sandbox` fixture of review/test_run keeps every
 profile or mode read away from the real ~/.odd-claude and ~/.claude."""
+from odd_claude.lib.version import plugin_version
 import json
 import os
 import shutil
@@ -201,6 +202,11 @@ def run_raw(impl: str, data: bytes, env: dict[str, str], cwd: str, timeout: floa
 def norm(stdout: bytes) -> list[bytes]:
     """Reply lines (program names normalized) in a canonical order: concurrent tool calls may answer in any order, so lines are compared as a sorted list."""
     return sorted(norm_prog(line.decode()).encode() for line in stdout.splitlines())  # v9 `node …/review-mode.js` vs v10 `odd-claude review-mode`
+
+
+def unversion(out: bytes) -> bytes:
+    """v9 read package.json (9.2.0), v10 reads pyproject.toml: pin the server version so every other byte is still compared."""
+    return out.replace(f'"version":"{plugin_version()}"'.encode(), b'"version":"9.2.0"')
 
 
 class Stdio:

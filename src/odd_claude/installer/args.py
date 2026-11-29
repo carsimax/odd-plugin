@@ -9,7 +9,7 @@ from .manifest import ModelSelection
 from .models import build_selection
 
 COMMANDS = ("install", "update", "uninstall", "rollback", "models", "backups", "status")
-#: Internal: run by `update` from the newly staged version; accepted by the parser but not listed in --help.
+#: Run by `update` from the newly staged version; accepted by the parser and listed in --help after the COMMANDS.
 INTERNAL_COMMANDS = ("reapply",)
 
 
@@ -185,6 +185,7 @@ _COMMAND_HELP = {
 def usage() -> str:
     lines = ["Usage: odd-claude [command] [flags]", "", "Without a command it opens the interactive installer (needs a terminal).", "", "Commands:"]
     lines.extend(f"  {c.ljust(10)} {_COMMAND_HELP[c]}" for c in COMMANDS)
+    lines.append(f"  {'reapply'.ljust(10)} re-apply hooks, MCP servers and extras from the installed version (run by update; safe to run by hand)")
     lines += ["", "Flags:"]
     for f in FLAG_SPECS:
         head = f"--{f.name}{f' {f.value}' if f.value else ''}"

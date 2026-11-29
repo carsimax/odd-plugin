@@ -106,7 +106,7 @@ def test_installs_release(sandbox):
     assert (root / "current").is_symlink()
     assert os.readlink(root / "current") == f"versions/{VERSION}"
     launcher = home / ".local" / "bin" / "odd-claude"
-    assert launcher.read_text() == f'#!/bin/sh\nexec "{root}/current/venv/bin/odd-claude" "$@"\n'
+    assert f'exec "{root}/current/venv/bin/odd-claude" "$@"' in launcher.read_text()  # the v9 fallback is covered by its own test
     assert stat.S_IMODE(launcher.stat().st_mode) == 0o755
     log = (tmp / "log").read_text().splitlines()
     assert "gh auth status" in log
@@ -279,3 +279,27 @@ def test_interrupt_during_build_restores_the_previous_dir(sandbox, sig):
     assert p.returncode != 0
     assert (v / "hooks.json").read_text() == "staged"
     assert not list(v.parent.glob(f".{VERSION}.old-*"))
+
+
+def test_the_launcher_falls_back_to_the_v9_bundle_after_a_rollback_to_v9(sandbox):
+    tmp, env, bindir, _release, home = sandbox
+    assert _run(env, "--no-run").returncode == 0
+    odd = home / ".odd-claude"
+    launcher = home / ".local" / "bin" / "odd-claude"
+    # v10 active: the venv entry runs.
+    assert subprocess.run([str(launcher), "x"], env=env, capture_output=True, text=True).returncode == 0
+    assert "odd-claude x" in Path(env["FAKE_LOG"]).read_text()
+    # Roll back to a v9 version dir (no venv); the v9 bundle in bin/ is kept by a rollback.
+    (odd / "versions" / "9.2.0").mkdir()
+    (odd / "current").unlink()
+    (odd / "current").symlink_to("versions/9.2.0")
+    _exe(bindir / "node", '#!/bin/sh\necho "node $*" >> "$FAKE_LOG"\n')
+    (odd / "bin").mkdir(exist_ok=True)
+    (odd / "bin" / "odd-claude.mjs").write_text("// v9 bundle")
+    r = subprocess.run([str(launcher), "status"], env=env, capture_output=True, text=True)
+    assert r.returncode == 0
+    assert f"node {odd}/bin/odd-claude.mjs status" in Path(env["FAKE_LOG"]).read_text()
+    # Without the v9 bundle (purged): a clear message, never a silent 126.
+    (odd / "bin" / "odd-claude.mjs").unlink()
+    r = subprocess.run([str(launcher), "status"], env=env, capture_output=True, text=True)
+    assert r.returncode == 1 and "scripts/install-v10.sh or scripts/install.sh" in r.stderr

@@ -17,7 +17,7 @@ import threading
 from typing import Any, BinaryIO, Callable
 
 from ..lib.js import utf16_head
-from ..review.consent import plugin_root_dir
+from ..lib.version import plugin_version
 from ..review.run import AbortSignal
 from ..review.runner import kill_live_reviewers
 from .server_core import MAX_LINE_BYTES, SUPPORTED_PROTOCOLS, Response, inflight_key, is_object, rpc_error, serve_lines
@@ -38,9 +38,7 @@ def _is_id(v: Any) -> bool:
 
 def server_version() -> str:
     try:
-        with open(os.path.join(plugin_root_dir(), "package.json"), encoding="utf-8") as f:
-            v = json.load(f).get("version")
-        return v if isinstance(v, str) else "0.0.0"
+        return plugin_version()
     except Exception:  # noqa: BLE001 - v9 `catch`: the version is cosmetic
         return "0.0.0"
 

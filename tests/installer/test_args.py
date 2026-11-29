@@ -42,9 +42,9 @@ def test_supports_flag_equals_value():
     assert [a.profile, a.models] == ["max", ["worker=haiku"]]
 
 
-def test_accepts_the_internal_reapply_subcommand_without_listing_it():
+def test_accepts_the_reapply_subcommand_and_lists_it_in_the_help():
     assert parse("reapply").command == "reapply"
-    assert "reapply" not in COMMANDS and "reapply" not in usage()
+    assert "reapply" not in COMMANDS and "\n  reapply " in usage()
 
 
 @pytest.mark.parametrize("argv,attr", [(("--help",), "help"), (("-h",), "help"), (("--version",), "version")])
