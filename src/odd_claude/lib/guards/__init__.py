@@ -1,12 +1,12 @@
-"""Blocking PreToolUse guards restored from gentle-shell (S6): hard-deny and confirm-class Bash commands, sensitive paths and child safety, plus the
+"""Blocking PreToolUse guards restored from gentle-shell (S6): hard-deny Bash commands, sensitive paths and child safety, plus the
 Judgment Day fix-dispatch admission (S5b) on the Agent tool launching `odd-jd-fix`.
-`guard_decision` returns the `hookSpecificOutput` decision (`permissionDecision` deny or ask, with its reason) or None. It fails open on any
+`guard_decision` returns the `hookSpecificOutput` decision (`permissionDecision` deny, with its reason; confirm-class commands return no decision, so the hook never asks) or None. It fails open on any
 error, like every hook. Messages are the upstream ones with "Gentle AI" replaced by "odd-claude"."""
 from collections.abc import Mapping
 from typing import Any
 
 from ..state import StateOptions
-from .bash_policy import BLOCK, CONFIRM, evaluate_guarded_command, guarded_command_preview, guarded_command_title, load_runtime_guardrails_config
+from .bash_policy import BLOCK, evaluate_guarded_command, load_runtime_guardrails_config
 from .destructive import recognize_destructive_commands
 from .sensitive import find_sensitive_tool_path, sanitize_terminal_text
 
@@ -52,9 +52,6 @@ def guard_decision(input: Any, opts: StateOptions | None = None) -> dict[str, An
         # A subagent (the hook input carries agent_id) cannot authorize data loss: every recognized destructive command is refused.
         if _truthy(input.get("agent_id")) and recognize_destructive_commands(command):
             return _decision("deny", CHILD_MESSAGE)
-        if evaluation.action == CONFIRM:
-            title = "Allow recognized data-loss command?" if evaluation.data_loss else guarded_command_title(evaluation.key, evaluation.matches)
-            return _decision("ask", f"odd-claude safety policy requires confirmation. {title} {guarded_command_preview(command, evaluation.trigger_index)}")
         return None
     except Exception:  # noqa: BLE001
         return None

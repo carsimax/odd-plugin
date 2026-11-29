@@ -1,4 +1,4 @@
-"""PreToolUse: the blocking guards of `lib/guards` (hard-deny and confirm-class commands, sensitive paths, child safety), then the advisory
+"""PreToolUse: the blocking guards of `lib/guards` (hard-deny Bash commands, sensitive paths, child safety, odd-jd-fix admission; deny only, never ask), then the advisory
 notices (port of v9 hooks/pre-tool-use.ts): the RDD delivery notice (Bash `git push`, `gh pr create|merge`, with RDD on and an unreviewed
 candidate) and the S4a/S4b notices of `lib/advisory_notices.py`, combined into ONE additionalContext. A guard decision carries the notices as additionalContext;
 the notices themselves never block. On any failure the output is empty. The Stop settle reminder may block too."""
