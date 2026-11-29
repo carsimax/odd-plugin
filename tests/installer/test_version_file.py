@@ -1,4 +1,4 @@
-"""S4: staging a version writes <versionDir>/VERSION; the shared status line reads ../VERSION first, ../package.json otherwise."""
+"""S4: staging a version writes <versionDir>/VERSION; the shared status line reads ../VERSION and ignores ../package.json."""
 import json
 import os
 import shutil
@@ -47,15 +47,13 @@ def test_a_staged_v10_install_status_line_prints_the_installed_version(tmp_path)
 
 
 @needs_jq
-def test_version_file_wins_over_package_json_and_package_json_is_the_fallback(tmp_path):
+def test_the_status_line_reads_the_version_file_and_ignores_package_json(tmp_path):
     root = tmp_path / "r"
     (root / "statusline").mkdir(parents=True)
     shutil.copy(SL, root / "statusline" / "statusline.sh")
     (root / "package.json").write_text('{"version":"9.2.0"}')
-    assert "odd v9.2.0" in line(str(root / "statusline" / "statusline.sh"), tmp_path, None)
+    assert "odd v" not in line(str(root / "statusline" / "statusline.sh"), tmp_path, None)
     (root / "VERSION").write_text("10.0.0\n")
     assert "odd v10.0.0" in line(str(root / "statusline" / "statusline.sh"), tmp_path, None)
     (root / "VERSION").write_text("")
-    (root / "package.json").unlink()
-    out = line(str(root / "statusline" / "statusline.sh"), tmp_path, None)
-    assert "odd v" not in out
+    assert "odd v" not in line(str(root / "statusline" / "statusline.sh"), tmp_path, None)

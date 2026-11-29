@@ -212,6 +212,7 @@ def test_install_update_rollback_uninstall_purge_in_a_sandbox_home(tmp_path, bui
     hook = subprocess.run([py, "-m", "odd_claude.hooks.run", "SessionStart"], input="{}", capture_output=True, text=True, env={**sb.env, "PYTHONPATH": ""})
     assert hook.returncode == 0, hook.stderr
     cmds = {h["command"] for gs in sb.settings()["hooks"].values() for g in gs for h in g["hooks"]}
+    assert cmds
     assert all(c.startswith(f'"{os.path.join(sb.odd_home, "current")}/venv/bin/python" -m odd_claude.hooks.run ') for c in cmds if "foreign" not in c)
     assert ["mcp", "add", "-s", "user", "odd-review", "--", os.path.join(sb.odd_home, "current", "venv", "bin", "python"), "-m", "odd_claude.mcp.review_server"] in sb.claude_calls()
 

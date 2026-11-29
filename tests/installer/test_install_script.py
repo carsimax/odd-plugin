@@ -265,7 +265,7 @@ def test_no_bin_dir_after_build_failure(sandbox):
 def test_interrupt_during_build_restores_the_previous_dir(sandbox, sig):
     tmp, env, bindir, _, home = sandbox
     assert Path(env["HOME"]).is_relative_to(tmp)
-    _exe(bindir / "uv", UV.replace('if [ "$1" = "venv" ]', 'if [ "$1" = "pip" ]; then sleep 3; fi\nif [ "$1" = "venv" ]'))
+    _exe(bindir / "uv", UV.replace('if [ "$1" = "venv" ]', 'if [ "$1" = "pip" ]; then touch "$FAKE_LOG.building"; sleep 30; fi\nif [ "$1" = "venv" ]'))
     v = home / ".odd-claude" / "versions" / VERSION
     (v / "venv" / "bin").mkdir(parents=True)
     (v / "hooks.json").write_text("staged")
@@ -273,7 +273,11 @@ def test_interrupt_during_build_restores_the_previous_dir(sandbox, sig):
         ["sh", str(SCRIPT), "--no-run"], env=env, start_new_session=True,
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
-    time.sleep(1.5)
+    marker = Path(env["FAKE_LOG"] + ".building")
+    deadline = time.monotonic() + 20
+    while not marker.exists():  # sync point: the fake build is running and blocked
+        assert time.monotonic() < deadline and p.poll() is None, "the build never started"
+        time.sleep(0.02)
     os.killpg(p.pid, sig)
     p.communicate(timeout=10)
     assert p.returncode != 0
@@ -333,3 +337,21 @@ def test_a_v9_only_latest_release_fails_clearly_and_writes_nothing(tmp_path):
     r = subprocess.run(["sh", str(SCRIPT), "--no-run"], env=env, capture_output=True, text=True)
     assert r.returncode == 1 and "release v9.2.0 has no odd_claude-9.2.0-py3-none-any.whl" in r.stderr
     assert not (tmp_path / "odd").exists() and not (tmp_path / "lb").exists() and not (tmp_path / "uv.log").exists()
+
+
+def test_a_v9_only_release_says_it_is_not_v10_and_how_to_install_v9(tmp_path):
+    rel = tmp_path / "rel"
+    rel.mkdir()
+    (rel / "odd-claude.mjs").write_text("x\n")
+    b = tmp_path / "bin"
+    b.mkdir()
+    _exe(
+        b / "gh",
+        '#!/bin/sh\ncase "$1 $2" in "auth status") exit 0;; "release view") echo v9.2.0; exit 0;; "release download") exit 0;; esac; exit 1\n',
+    )
+    _exe(b / "uv", "#!/bin/sh\nexit 0\n")
+    env = {"PATH": f"{b}:/usr/bin:/bin", "HOME": str(tmp_path), "TMPDIR": str(tmp_path), "ODD_CLAUDE_HOME": str(tmp_path / "odd"), "ODD_CLAUDE_BIN_DIR": str(tmp_path / "lb")}
+    r = subprocess.run(["sh", str(SCRIPT), "--no-run"], env=env, capture_output=True, text=True)
+    assert r.returncode == 1
+    assert "release v9.2.0 has no odd_claude-9.2.0-py3-none-any.whl: it is not a v10 release." in r.stderr
+    assert "gh api 'repos/carsimax/odd-plugin/contents/scripts/install.sh?ref=v9.2.0' -H 'Accept: application/vnd.github.raw' | sh" in r.stderr
