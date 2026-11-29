@@ -733,3 +733,13 @@ def test_a_lock_of_a_run_that_wrote_nothing_leaves_no_odd_home_behind(tmp_path):
     home, env, _, ctx = setup(tmp_path)
     r = run_full_install(InstallFlowOptions(env=env, homedir=home, runner=machine()[0], source=os.path.join(home, "nope")))
     assert r.ok is False and not os.path.exists(ctx.paths.odd_home)
+
+
+def test_dry_run_reports_the_rewrite_of_our_recorded_odd_review(tmp_path):
+    home, env, source, ctx = setup(tmp_path)
+    put(ctx.paths.odd_home, "settings-state.json", json.dumps({"version": 1, "mcp": {"added": ["odd-review"]}}))
+    runner, _ = machine(fail_on=lambda c: ok("odd-review:\n  Scope: User") if c["cmd"] == "claude" and c["args"][:3] == ["mcp", "get", "odd-review"] else None)
+    before = snapshot(home)
+    r = plan_full_install(InstallFlowOptions(env=env, homedir=home, runner=runner, source=source, confirm_dep=lambda a: True))
+    assert "would register odd-review (rewrite)" in step(r, "mcp").detail
+    assert snapshot(home) == before

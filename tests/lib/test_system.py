@@ -108,3 +108,44 @@ def test_run_main_reports_a_thrown_action_error(capsys):
 
     assert run_main("__main__", boom) == 1
     assert capsys.readouterr().err == "error: bad\n"
+
+
+def _v10_sandbox(tmp_path):
+    odd, cfg = tmp_path / "odd", tmp_path / "cfg"
+    (odd / "versions" / "10.0.0").mkdir(parents=True)
+    cfg.mkdir()
+    (odd / "versions" / "10.0.0" / "VERSION").write_text("10.0.0\n")
+    os.symlink(odd / "versions" / "10.0.0", odd / "current")
+    hooks = {
+        "SessionStart": [{"hooks": [{"command": '"/o/venv/bin/python" -m odd_claude.hooks.run SessionStart'}]}],
+        "Stop": [{"hooks": [{"command": "echo other"}]}],
+    }
+    (cfg / "settings.json").write_text(json.dumps({"hooks": hooks}))
+    return {"ODD_CLAUDE_HOME": str(odd), "CLAUDE_CONFIG_DIR": str(cfg)}
+
+
+def test_v10_install_is_detected_from_VERSION_and_the_python_hook_command(tmp_path):
+    env = _v10_sandbox(tmp_path)
+    assert real_installed_version(env) == "10.0.0"
+    assert real_hook_events(env) == ["SessionStart"]
+    assert real_hooks_installed(env) is True
+
+
+def test_VERSION_wins_over_package_json_and_an_empty_VERSION_falls_back(tmp_path):
+    env = _v10_sandbox(tmp_path)
+    v = tmp_path / "odd" / "versions" / "10.0.0"
+    (v / "package.json").write_text(json.dumps({"version": "9.0.0"}))
+    assert real_installed_version(env) == "10.0.0"
+    (v / "VERSION").write_text("\n")
+    assert real_installed_version(env) == "9.0.0"
+
+
+def test_doctor_and_status_see_a_v10_install(tmp_path):
+    from odd_claude.lib.doctor import DoctorDeps, collect_doctor
+
+    env = _v10_sandbox(tmp_path)
+    d = DoctorDeps(exec=lambda c, a: None, env={}, python_version="3.14.1", version="10.0.0", installed_plugins=lambda: [],
+                   installed_version=lambda: real_installed_version(env), hooks_installed=lambda: real_hooks_installed(env), is_writable=lambda _: True)
+    items = {i.id: i for i in collect_doctor(d).items}
+    assert (items["install"].status, items["hooks"].status) == ("ok", "ok")
+    assert "10.0.0" in items["install"].detail
