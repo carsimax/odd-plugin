@@ -187,3 +187,18 @@ def test_mutation_missing_phrase_is_detected(tmp_path):
     for r in CARD_RULES + ["extra.md"]:
         (tmp_path / "rules" / r).write_text("no frontmatter\n", encoding="utf-8")
     assert always_on(tmp_path) != sorted(CARD_RULES)
+
+
+def _always_on_text() -> str:
+    files = ["output-styles/odd.md", "rules/odd-delegation.md", "rules/odd-verification.md", "rules/odd-skills.md"]
+    return "\n".join([*(b["text"] for b in blocks()), *(read(f) for f in files)])
+
+
+def test_dedup_kept_rules_have_an_always_on_copy():
+    t = _always_on_text()
+    for p in ["delegate long suites and builds", "including failures", "an unclear or failed assessment", "as rarely as possible", "a native tier", "On any reference to past work"]:
+        assert p in t, p
+    assert "Verify technical claims before stating them" in read("output-styles/odd.md")
+    assert "ON (default)" in block("identity")
+    assert "inline by default" not in t
+    assert "one feature that names a high-risk item" in read("rules/odd-verification.md")

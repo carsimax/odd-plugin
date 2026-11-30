@@ -2,7 +2,7 @@
 
 A task is **small** when all three hold:
 
-1. **Understood**: the outcome is specified, what and where to change is known, and no product or design decision is open; prove it within one bounded read batch (at most 3 calls, approximately 10k tokens).
+1. **Understood**: the outcome is specified, what and where to change is known, and no product or design decision is open; prove it within the evidence budget (Delegation Triggers).
 2. **Contained risk**: it touches no high-risk item below.
 3. **Resumable from the diff**: resume test: if the session stopped now, someone could finish the work from the original request and `git diff` alone.
 
@@ -14,9 +14,8 @@ Small path: work inline (Coordinator mode OFF; ON hands the write to one odd-wor
 
 **Risk line**: close every code change, small path or delegated, with `Risk: item N (reason)` or `Risk: none` per the list; any item fires the Verification rule. Before writing `Risk: none`, check whether the diff changes code that existing behavior the request did not mention also uses (shared options, parsers, helpers); if it does, that is item 3.
 
-After explicit change intent is established, route work for the requested outcome with the smallest useful topology. Every authorized change takes exactly one implementation route:
+After explicit change intent is established, every authorized change takes exactly one implementation route, the smallest useful topology:
 
-- **Direct inline:** small tasks, and large tasks without a Write rule reason, which follow their logbook. Decide or verify with one parallel batch, at most 3 calls and approximately 10k tokens of evidence. Use bounded search and line ranges, not whole large files. One understood change stays inline even when it spans files, and its focused test and suite run inline.
-- **Delegated direct:** understanding that needs more evidence or more than approximately 5 sequential lookups takes read-only explorers, then task size is re-evaluated; a writer is delegated only by the Write rule.
-- File count, changed lines, size, or perceived risk alone never forces a heavier route.
-- These are implementation routes, not a ban on per-action delegation: long suites, builds and installs of a large task may use fresh workers without changing the selected route.
+- **Direct inline:** small tasks, and large tasks without a Write rule reason, which follow their logbook. One understood change stays inline even when it spans files.
+- **Delegated direct:** understanding beyond the evidence budget takes read-only explorers (Mapping rule), then size is re-evaluated; a writer only by the Write rule.
+- File count, changed lines, size, or perceived risk alone never forces a heavier route; per-action delegation (long suites, builds, installs) stays allowed.
