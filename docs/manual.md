@@ -2,6 +2,10 @@
 
 A global Claude Code harness (installed with a TUI, no longer a plugin) that ports the ODD harness of gentle-shell (MIT) <!-- odd-check: allow --> to Claude Code. **v2.0** adds native receipt-driven review (RDD) on top of **v1.0** (the parity release): the ODD persona, orchestrator rules, agents, skills, native integrations, advisory review and lifecycle hooks. Apart from the RDD Stop settle reminder, which can block only when you turn RDD on (it is on by default unless you recorded a choice), the plugin ships **no `permissions.deny` rules**: since the upstream parity phase a PreToolUse guard blocks hard-destructive commands and sensitive paths and no longer asks (since 10.2.0, confirm-class commands such as `git push`, publish and data-loss commands run without a prompt) (see [Guards](#guards-pretooluse)); the other hooks only add context. Coordinator mode and the admission rules are prompt text, not enforcement; otherwise the only enforcement is Claude Code's native permission system (see [Permission modes](#permission-modes)). The plugin collects no data and sends nothing anywhere.
 
+## What's new in 10.2.3
+
+`odd-verify` now builds its scratch copy with the new internal `odd-claude scratch-copy <dest>`, which skips `.git`, guard-sensitive paths and special files such as sockets; this fixes verifier setup that the PreToolUse guard blocked. `install.sh --version X` right after a release is no longer re-pointed to the previous release by the 6 h release cache. PostToolUse, UserPromptSubmit and SubagentStart no longer load pydantic, cutting them from about 70-84 ms to about 27-31 ms per call (PR #91).
+
 ## What's new in 10.2.2
 
 The PreToolUse hook no longer loads pydantic or the review gate on every tool call: the state file is written without pydantic (byte-identical), and the review gate loads only for Bash commands that can be a delivery (`git push`, `gh pr`). This cuts PreToolUse from about 81 ms to about 33 ms per tool call. Dead code was also removed (PR #89).
