@@ -5,7 +5,6 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from pydantic import BaseModel
 
 from .js import JS_WS
 from .state import StateOptions, update_session_state
@@ -111,15 +110,6 @@ def quota_advice(category: str, now: int) -> QuotaAdvice | None:
     return QuotaAdvice(category, cooldown, now + cooldown, text)
 
 
-class StoredFailure(BaseModel):
-    """Session state key `quotaFailure`."""
-
-    category: str
-    until: int
-    advised: bool
-    text: str
-
-
 def _now_ms() -> int:
     return int(time.time() * 1000)
 
@@ -132,7 +122,7 @@ def record_quota_failure(
     advice = quota_advice(category, _now_ms() if now is None else now)
     if advice is None:
         return None
-    stored = StoredFailure(category=category, until=advice.until, advised=False, text=advice.text).model_dump()
+    stored = {"category": category, "until": advice.until, "advised": False, "text": advice.text}  # session state key `quotaFailure`
     update_session_state(session_id, lambda s: {**s, "quotaFailure": stored}, opts)
     return category, advice.until
 

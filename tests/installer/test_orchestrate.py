@@ -785,3 +785,32 @@ def test_update_leaves_deny_rules_alone_when_the_state_does_not_record_that_odd_
     r = run_update_flow(UpdateFlowOptions(env=env, homedir=home, runner=machine(rel=make_release(tmp_path, "9.9.10"))[0], force=True), lambda s: seen.append(s.id))
     assert r.status == "updated" and "deny-profile" not in seen
     assert json.loads(read(ctx.managed.settings_path))["permissions"]["deny"] == mine
+
+
+# ---------------------------------------------------------------- install.sh --version: a cached older "latest" must not win
+
+
+def _seed_latest_cache(home, version):
+    import time
+    from odd_claude.installer.managed_settings import write_odd_state
+    from odd_claude.installer.release import release_repo
+    state = flow_context({}, home).managed.state_path
+    write_odd_state(state, {"update": {"checkedAt": int(time.time() * 1000), "repo": release_repo({}), "version": version, "assets": []}})
+
+
+def test_a_fresh_cached_latest_older_than_the_running_version_is_refreshed_not_installed(tmp_path):
+    home, env, _, ctx = setup(tmp_path)
+    _seed_latest_cache(home, "0.0.1")
+    runner, calls = machine(rel=make_release(tmp_path, "99.0.0"))
+    r = run_full_install(InstallFlowOptions(env=env, homedir=home, runner=runner, deps=False))
+    assert (r.ok, r.version, active_version(ctx.paths)) == (True, "99.0.0", "99.0.0")
+    assert any(c["args"][:2] == ["release", "view"] for c in calls)
+
+
+def test_a_fresh_cached_latest_not_older_than_the_running_version_is_still_used_without_a_check(tmp_path):
+    home, env, _, ctx = setup(tmp_path)
+    _seed_latest_cache(home, "99.0.0")
+    runner, calls = machine(rel=make_release(tmp_path, "99.0.0"))
+    r = run_full_install(InstallFlowOptions(env=env, homedir=home, runner=runner, deps=False))
+    assert (r.ok, r.version) == (True, "99.0.0")
+    assert not any(c["args"][:2] == ["release", "view"] for c in calls)

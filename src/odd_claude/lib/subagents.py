@@ -2,23 +2,10 @@
 import math
 import time
 from collections.abc import Callable
-from typing import Any
-
-from pydantic import BaseModel, ConfigDict
 
 from .state import StateOptions, log_error, read_session_state, update_session_state
 
 MAX_SUBAGENTS = 50
-
-
-class SubagentRecord(BaseModel):
-    """One entry of the `subagents` state list (as printed by `stats --json`); epoch ms, `startedAt` absent when only a stop was seen."""
-
-    model_config = ConfigDict(extra="allow")
-    id: str
-    type: str
-    startedAt: Any = None
-    endedAt: Any = None
 
 
 def _valid(input: object) -> bool:

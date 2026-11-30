@@ -1,9 +1,8 @@
 """R14 exploration budget (port of v9 lib/exploration-budget.ts). A hook is a fresh process per call, so the counters live in
 session state (key `exploration`) and UserPromptSubmit resets them per turn. Advisory only: it returns a notice."""
+from dataclasses import asdict, dataclass
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import Any
-
-from pydantic import BaseModel
 
 from .js import js_double
 from .state import StateOptions, update_session_state
@@ -15,7 +14,8 @@ EXPLORATION_MAX_BYTES = 40_000
 _BUILTIN = {"Read", "Grep", "Glob", "WebFetch", "WebSearch"}
 
 
-class ExplorationCounters(BaseModel):
+@dataclass
+class ExplorationCounters:
     """Session state key `exploration`."""
 
     lookups: int | float = 0
@@ -87,7 +87,7 @@ def record_exploration(session_id: str, tool_response: Any, notify: bool, opts: 
         if notify and not c.notified and (c.lookups > EXPLORATION_MAX_LOOKUPS or c.bytes > EXPLORATION_MAX_BYTES):
             c.notified = True
             notice = exploration_notice(c.lookups, c.bytes)
-        return {**s, "exploration": c.model_dump()}
+        return {**s, "exploration": asdict(c)}
 
     update_session_state(session_id, update, opts)
     return notice
@@ -95,4 +95,4 @@ def record_exploration(session_id: str, tool_response: Any, notify: bool, opts: 
 
 def reset_exploration(session_id: str, opts: StateOptions | None = None) -> None:
     """Per-turn reset (UserPromptSubmit)."""
-    update_session_state(session_id, lambda s: {**s, "exploration": ExplorationCounters().model_dump()}, opts)
+    update_session_state(session_id, lambda s: {**s, "exploration": asdict(ExplorationCounters())}, opts)
