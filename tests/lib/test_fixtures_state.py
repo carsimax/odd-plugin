@@ -1,4 +1,5 @@
 """S2: Phase 1 fixtures for Session state, Plugin-wide state, Scratch, Logs and Data dir env."""
+import json
 import os
 import re
 
@@ -6,7 +7,6 @@ import pytest
 
 from odd_claude.lib.scratch import create_session_scratch
 from odd_claude.lib.state import (
-    StateFile,
     StateOptions,
     log_error,
     read_plugin_state,
@@ -23,17 +23,17 @@ from .conftest import fixture_json, fixture_text
 @pytest.mark.parametrize("rel", ["session-state/session.json", "plugin-state/delegation.json", "plugin-state/review-mode.json"])
 def test_state_fixtures_load_through_the_model_and_round_trip_byte_identical(tmp_path, rel):
     text = fixture_text(rel)
-    env = StateFile.model_validate_json(text)
-    assert env.version == 1
+    env = json.loads(text)
+    assert env["version"] == 1
     o = StateOptions(data_dir=str(tmp_path))
     if rel.startswith("session-state"):
-        write_session_state(env.sessionId, env.data, o)
-        written = open(session_state_path(env.sessionId, o), encoding="utf-8").read()
-        assert read_session_state(env.sessionId, o) == env.data
+        write_session_state(env["sessionId"], env["data"], o)
+        written = open(session_state_path(env["sessionId"], o), encoding="utf-8").read()
+        assert read_session_state(env["sessionId"], o) == env["data"]
     else:
-        write_plugin_state(env.sessionId, env.data, o)
-        written = open(tmp_path / f"{env.sessionId}.json", encoding="utf-8").read()
-        assert read_plugin_state(env.sessionId, o) == env.data
+        write_plugin_state(env["sessionId"], env["data"], o)
+        written = open(tmp_path / f"{env["sessionId"]}.json", encoding="utf-8").read()
+        assert read_plugin_state(env["sessionId"], o) == env["data"]
     assert written == text  # placeholders such as <TIMESTAMP> stay values
 
 

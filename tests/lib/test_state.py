@@ -298,3 +298,11 @@ def test_other_versions_still_read_empty_and_are_not_overwritten(opts, v):
     assert read_session_state("s", opts) == {}
     with pytest.raises(ValueError, match="refusing to overwrite"):
         update_session_state("s", lambda c: {**c, "n": 1}, opts)
+
+
+def test_written_state_file_bytes_are_pinned(tmp_path):
+    o = StateOptions(data_dir=str(tmp_path))
+    write_session_state("s1", {"b": 1, "a": [True, None]}, o)
+    assert open(session_state_path("s1", o), "rb").read() == (
+        b'{\n  "version": 1,\n  "sessionId": "s1",\n  "data": {\n    "b": 1,\n    "a": [\n      true,\n      null\n    ]\n  }\n}\n'
+    )

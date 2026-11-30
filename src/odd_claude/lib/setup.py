@@ -50,10 +50,6 @@ class Parsed:
     error: str = ""
 
 
-def is_object(v: object) -> bool:
-    return isinstance(v, dict)
-
-
 def parse_settings(text: str, check_permissions: bool = True) -> Parsed:
     try:
         root = js_json_loads(text)

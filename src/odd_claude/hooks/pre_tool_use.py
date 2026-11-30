@@ -5,7 +5,6 @@ the notices themselves never block. On any failure the output is empty. The Stop
 from ..lib.advisory_notices import advisory_notice
 from ..lib.guards import guard_decision, pre_tool_output
 from ..lib.state import StateOptions
-from ..review.gate import delivery_notice
 from .run import HookInput, HookOutput
 
 
@@ -23,4 +22,8 @@ def _delivery_of(input: HookInput, opts: StateOptions | None) -> str | None:
     cwd = cwd if isinstance(cwd, str) and cwd != "" else None
     if not isinstance(command, str) or cwd is None:
         return None
+    if "push" not in command and "pr" not in command:  # cheap superset of gate's delivery verbs: skip its ~17 ms import
+        return None
+    from ..review.gate import delivery_notice  # lazy: only a Bash command with a cwd can be a delivery
+
     return delivery_notice({"cwd": cwd, "command": command}, opts)

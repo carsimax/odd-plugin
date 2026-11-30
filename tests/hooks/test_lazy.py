@@ -118,3 +118,14 @@ def test_pre_tool_use_with_rdd_off_still_answers_the_advisory_notices_the_bash_d
     assert [e.get("matcher") for e in raw["hooks"]["PreToolUse"]] == ["Bash|Edit|Write|NotebookEdit|Read|Grep|Glob|Agent|Task"]
     for tool_name in ("Read", "Agent", "mcp__x__y", "bash", ""):
         assert pre_tool_use({"session_id": "s1", "cwd": str(tmp_path / "project"), "tool_name": tool_name, "tool_input": {"command": " ".join(["git", "push", "origin", "main"])}}, StateOptions(data_dir=str(tmp_path))) is None, tool_name
+
+
+def test_pre_tool_use_asks_the_gate_only_for_commands_that_can_be_a_delivery(tmp_path, monkeypatch):
+    import odd_claude.review.gate as gate
+
+    seen = []
+    monkeypatch.setattr(gate, "delivery_notice", lambda i, o=None: seen.append(i["command"]))
+    o = StateOptions(data_dir=str(tmp_path / "data"))
+    for command in ("git status", "git push origin main", "gh pr create"):
+        pre_tool_use({"session_id": "s1", "cwd": str(tmp_path), "tool_name": "Bash", "tool_input": {"command": command}}, o)
+    assert seen == ["git push origin main", "gh pr create"]

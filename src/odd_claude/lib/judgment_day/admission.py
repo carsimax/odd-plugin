@@ -42,10 +42,9 @@ REJECTION = (
 
 
 def _canonical_hash(value) -> str:
-    from ...review.canonical import canonical_json  # lazy: the hook loads the canonical form only for an odd-jd-fix launch
-    import hashlib
+    from .policy import canonical_hash  # lazy: the hook loads the canonical form only for an odd-jd-fix launch
 
-    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+    return canonical_hash(value)
 
 
 def _json_loads(text: str):
