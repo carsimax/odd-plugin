@@ -10,4 +10,4 @@ Resolving an incident or subdecision does not complete or cancel the original au
 
 Run authorized in-scope steps. Work through failures with a permitted route. A pending child is a wait: completion resumes the turn without asking. Only a real human decision, explicit user stop, denial, missing consent, exhausted limit, or failure without a permitted route stops only the affected work. Do not infer permission for publishing, destructive actions, unrelated scope or provider consent from this continuity rule. Report a concrete blocker and the exact decision needed rather than requesting a generic "continue".
 
-For background work, launch the bounded action and end the turn when no independent in-scope work remains. Retain its identity and resume on its completion event without asking the human; never poll or claim completion while checks remain pending.
+For background work, launch the bounded action and end the turn when no independent in-scope work remains. Retain its identity and resume on its completion event; never poll or claim completion while checks remain pending.
