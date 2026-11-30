@@ -238,7 +238,11 @@ def _resolve_source(o: InstallFlowOptions, ctx: FlowContext, dry: bool, work: di
         payload = os.path.join(root, "payload")
         return _ResolvedSource(version, f"local checkout {root} (v{version})", payload, VenvSpec(wheel_source=root, run=_venv_run(o.runner, ctx.env)))
     repo = release_repo(o.env)
-    latest = check_latest(o.runner, o.env, state_path=None if dry else ctx.managed.state_path, force=o.force)
+    state_path = None if dry else ctx.managed.state_path
+    latest = check_latest(o.runner, o.env, state_path=state_path, force=o.force)
+    # A cached "latest" older than the code that is running is stale (`install.sh --version X` runs X's own installer): ask GitHub instead of downgrading.
+    if latest["ok"] and not o.force and compare_versions(latest["version"], plugin_version()) < 0:
+        latest = check_latest(o.runner, o.env, state_path=state_path, force=True)
     if not latest["ok"]:
         raise RuntimeError(latest["error"])
     version = latest["version"]

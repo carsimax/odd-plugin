@@ -86,3 +86,11 @@ def test_a_state_of_another_schema_version_raises_and_is_left_alone(opts):
     with pytest.raises(ValueError):
         record_exploration("s", "x", True, opts)
     assert open(p).read() == other
+
+
+def test_written_exploration_state_key_order_and_types(opts):
+    record_exploration("s", "abc", True, opts)
+    e = read_session_state("s", opts)["exploration"]
+    assert list(e) == ["lookups", "bytes", "notified"] and type(e["lookups"]) is int and type(e["bytes"]) is int
+    reset_exploration("s", opts)
+    assert list(read_session_state("s", opts)["exploration"]) == ["lookups", "bytes", "notified"]

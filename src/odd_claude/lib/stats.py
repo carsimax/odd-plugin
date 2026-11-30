@@ -11,7 +11,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from .state import StateOptions, read_session_state
-from .subagents import SubagentRecord, format_duration
+from .subagents import format_duration
 from .transcript_path import record_transcript_path, valid_path
 from .js import js_json_loads, js_number, js_trim, utf16_head, utf16_len
 from .transcript_tail import STATS_MAX_LINE_BYTES, STATS_TAIL_BYTES, clean_text, read_tail
@@ -19,6 +19,16 @@ from .transcript_tail import STATS_MAX_LINE_BYTES, STATS_TAIL_BYTES, clean_text,
 __all__ = ["STATS_MAX_LINE_BYTES", "STATS_TAIL_BYTES", "record_transcript_path"]
 
 MAX_MODELS = 8
+
+
+class SubagentRecord(BaseModel):
+    """One entry of the `subagents` state list (as printed by `stats --json`); epoch ms, `startedAt` absent when only a stop was seen."""
+
+    model_config = ConfigDict(extra="allow")
+    id: str
+    type: str
+    startedAt: Any = None
+    endedAt: Any = None
 
 
 class ModelUsage(BaseModel):

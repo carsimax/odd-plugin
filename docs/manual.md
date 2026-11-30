@@ -210,7 +210,7 @@ Alignment with upstream v5 (`odd/tasks/upstream-v5.md`). Two changes are breakin
 - **Breaking, `escalate` is an object:** `review_assess` (and `review_start` / `review_run` on a fresh START) take `escalate: {"item": 1-6, "reason": "<one line, non-empty, at most 500 UTF-8 bytes>"}`; it was a boolean on `review_assess`.
 - **Escalation reaches Stop and delivery:** an agent escalation is recorded for that exact candidate and feeds the review-due decision that the Stop reminder and the delivery notice share. A changed candidate drops it, it can only raise the tier, and on a fresh START it freezes the tier as high.
 - **`escalation` response field:** every tool that takes `escalate` reports `recorded`, `ignored_existing_lineage` (the candidate already has a lineage, or `review_run` resumes one) or `not_recorded` (no candidate, a refused START, or an unusable or busy store), plus a short `escalation_detail`. A valid escalation is never dropped silently. A refused START records nothing, and an unusable store degrades instead of failing: the assessment still returns and the START still runs, with `not_recorded`. The store write is locked with a bounded wait (about 1.5 s) and a corrupt store is preserved once as `review-escalations.json.corrupt-<timestamp>-<pid>` instead of being overwritten.
-- **`odd-verify` skips sensitive files:** the verifier's scratch copy skips `.env*`, `.netrc`, `.ssh/`, `.credentials/`, `Keychains/`, `.aws/credentials`, `.config/gh/hosts.yml`, `secrets/`, `auth.json`, `*.pem`, `*.key`, `*.p12` and `*.pfx` (case-insensitive, any depth) and reports them under `skipped sensitive` instead of refusing.
+- **`odd-verify` skips sensitive files:** the verifier's scratch copy skips every path the PreToolUse guard treats as sensitive (any depth), plus sockets, FIFOs and device files, and reports them under `skipped sensitive` instead of refusing. The copy is made by the internal `odd-claude scratch-copy <dest>` command (no `.git`, guard-sensitive paths skipped by the guard's own matcher, skip list written to `<dest>/../skipped.txt`), so the agent never names a sensitive file in a command.
 - **Judgment Day dispatch:** finding IDs follow `JD-[A-Z][A-Z0-9]*-\d+` (for example `JD-A-001`), and the frozen ledger hash is the lowercase SHA-256 of the canonical compact, sorted-key JSON of the array of the dispatched rows (not of their text).
 - **Fixed:** relative references inside a `SKILL.md` now resolve from the skill's own directory.
 
@@ -557,7 +557,7 @@ Every TUI choice has a flag. `odd-claude --help` is the reference.
 | `--keep-claude-ai-connectors`, `--keep-claude-ai-skills`, `--keep-claude-ai-plugins` | leave that claude.ai sync setting alone (by default each is disabled) |
 | `--keep-builtin-plugins`, `--disable-builtin <id>` | leave the `@builtin` plugins alone, or disable only the given ones (repeatable); by default every discovered builtin is disabled except managed ones and `cc-plugin-sec-default@builtin` |
 | `--purge` | uninstall: also delete the data dir and the backups |
-| `--force` | update: skip the 6 hour release-check cache and reinstall the same version |
+| `--force` | update: skip the 6 hour release-check cache and reinstall the same version; install: skip the cache (a cached latest older than the running version is always re-checked, so `scripts/install.sh --version X` is not downgraded by a stale cache) |
 | `--to <version>` | rollback target |
 | `--json` | one machine-readable JSON document |
 
