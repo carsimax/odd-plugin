@@ -209,11 +209,10 @@ def apply_install_files(paths: InstallPaths, plan: FilePlan) -> InstallResult:
     result = InstallResult(backup_files(paths, touched))
     files: dict[str, str] = {}
     for a in plan.actions:
-        if a.action in ("create", "update"):
-            atomic_write_file(a.target, a.content, a.mode or 0o644)
-            result.written.append(a.rel)
-            files[a.rel] = sha256(a.content)
-        elif a.action == "unchanged":
+        if a.action in ("create", "update", "unchanged"):
+            if a.action != "unchanged":
+                atomic_write_file(a.target, a.content, a.mode or 0o644)
+                result.written.append(a.rel)
             files[a.rel] = sha256(a.content)
         elif a.action == "remove":
             _rm_file(a.target)
@@ -233,10 +232,9 @@ def apply_install_files(paths: InstallPaths, plan: FilePlan) -> InstallResult:
         else:
             atomic_write_file(plan.claude_md, nxt, 0o644)
     for b in plan.blocks:
-        if b["action"] in ("create", "update"):
-            result.written.append(block_rel(b["id"]))
-            blocks[b["id"]] = sha256(b["text"])
-        elif b["action"] == "unchanged":
+        if b["action"] in ("create", "update", "unchanged"):
+            if b["action"] != "unchanged":
+                result.written.append(block_rel(b["id"]))
             blocks[b["id"]] = sha256(b["text"])
         elif b["action"] == "remove":
             result.removed.append(block_rel(b["id"]))

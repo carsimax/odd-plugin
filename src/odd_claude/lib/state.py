@@ -1,7 +1,6 @@
 """Shared state-file helper (port of v9 lib/state.ts). Public API (all paths are `str`, `opts` is optional everywhere):
 
     STATE_SCHEMA_VERSION = 1
-    StateFile                                         Pydantic envelope {version, sessionId, data}
     StateOptions(data_dir=None, env=None)             explicit data dir wins over the environment mapping
     data_dir_from_env(env=None) -> str                ODD_CLAUDE_DATA > CLAUDE_PLUGIN_DATA > ${ODD_CLAUDE_HOME:-$HOME/.odd-claude}/data
     resolve_data_dir(opts=None) -> str                same, plus: a relative dir raises "data dir must be an absolute path"
@@ -29,22 +28,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import BaseModel, StrictInt
-
 from .js import js_json_loads, js_stringify
 from .lock import LockOptions, acquire_lock, release_owned_lock
 
 STATE_SCHEMA_VERSION = 1
 
 StateData = dict[str, Any]
-
-
-class StateFile(BaseModel):
-    """The persisted envelope. `sessionId` is optional on read (v9 only checks `version` and `data`)."""
-
-    version: StrictInt
-    sessionId: str | None = None
-    data: StateData
 
 
 @dataclass
@@ -136,7 +125,7 @@ def atomic_write_file(path: str, content: str | bytes, mode: int | None = None) 
 
 
 def _dump(ident: str, data: StateData) -> str:
-    body = StateFile(version=STATE_SCHEMA_VERSION, sessionId=ident, data=data).model_dump()
+    body = {"version": STATE_SCHEMA_VERSION, "sessionId": ident, "data": data}
     return js_stringify(body, 2) + "\n"
 
 
